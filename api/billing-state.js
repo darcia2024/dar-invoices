@@ -119,6 +119,7 @@ const defaultState = {
     hamasahinternational: "PAID",
     azam: "UNPAID",
     bangbabas: "UNPAID",
+    raudatul: "UNPAID",
   },
   dpAmounts: {
     tehumi: 100000,

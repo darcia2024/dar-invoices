@@ -3,7 +3,8 @@
   "trailingSlash": false,
   "redirects": [
     { "source": "/azam", "destination": "/dar/azam", "permanent": false },
-    { "source": "/bangbabas", "destination": "/dar/bangbabas", "permanent": false }
+    { "source": "/bangbabas", "destination": "/dar/bangbabas", "permanent": false },
+    { "source": "/raudatul", "destination": "/dar/raudatul", "permanent": false }
   ],
   "crons": [
     {
