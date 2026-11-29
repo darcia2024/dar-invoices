@@ -4621,7 +4621,7 @@ body[data-view="offer"] #packSection {
             </div>
 
             <!-- Raudatul Janah - Tiket Pesawat + VOA + Void Card -->
-            <div class="invoice-card" id="card-raudatul" data-id="raudatul" data-month="2026-11" data-amount="9890000" data-client="raudatul janah raudah jannah tiket pesawat voa visa on arrival usd 290 dollar void 9890000 9.890.000 9690000 #inv/rj/2026/11/001 november 2026">
+            <div class="invoice-card" id="card-raudatul" data-id="raudatul" data-month="2026-11" data-amount="15210000" data-client="raudatul janah raudah jannah tiket pesawat voa visa on arrival usd 290 dollar void 15210000 15.210.000 9690000 5320000 #inv/rj/2026/11/001 november 2026">
                 <div>
                     <div class="card-top">
                         <div class="client-title">Raudatul Janah (Tiket + VOA)</div>
@@ -4638,7 +4638,7 @@ body[data-view="offer"] #packSection {
                     </div>
 
                     <div class="project-desc">
-                        Tiket pesawat Rp 9.690.000, biaya void tiket Rp 200.000, dan Visa on Arrival USD 290 (ditagih dalam dolar, di luar total rupiah). Total: Rp 9.890.000 + USD 290.
+                        Tiket pesawat Rp 9.690.000, Visa on Arrival USD 290 (Rp 5.320.000), dan biaya void tiket Rp 200.000. Total: Rp 15.210.000.
                     </div>
 
                     <div class="slug-box">
@@ -4653,7 +4653,7 @@ body[data-view="offer"] #packSection {
                     <div class="financial-breakdown-box">
                         <div class="fin-row">
                             <span class="fin-label">TOTAL INVOICE:</span>
-                            <span class="fin-val">Rp 9.890.000 + USD 290</span>
+                            <span class="fin-val">Rp 15.210.000</span>
                         </div>
                         <div class="fin-row">
                             <span class="fin-label">BIAYA OPERASIONAL:</span>
@@ -4662,7 +4662,7 @@ body[data-view="offer"] #packSection {
                         <div class="fin-row net-profit-row">
                             <span class="fin-label">KEUNTUNGAN BERSIH:</span>
                             <div class="net-profit-flex">
-                                <span class="net-profit-val" id="profitValRaudatul">Rp 9.890.000</span>
+                                <span class="net-profit-val" id="profitValRaudatul">Rp 15.210.000</span>
                                 <button class="edit-profit-btn" onclick="openProfitModal('raudatul')">Edit profit</button>
                             </div>
                         </div>
@@ -5705,8 +5705,7 @@ body[data-view="offer"] #packSection {
             { id: "bangbabas", name: "Bang Babas (Website Testimoni Muthowif)", month: "2026-11", monthLabel: "November 2026", gross: 650000 },
             { id: "haarits", name: "M. Haarits Abdulmalik Ramadhani (VOA Mesir)", month: "2026-11", monthLabel: "November 2026", gross: 5045000 },
             { id: "ahmad", name: "Ahmad (UGC Video Marketing + Poster)", month: "2026-11", monthLabel: "November 2026", gross: 300000 },
-            // VOA USD 290 is billed in dollars on top; only the rupiah part counts here.
-            { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 9890000 }
+            { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -11751,20 +11750,20 @@ Berikut invoice untuk tiket pesawat & VOA:
 
 📋 Rincian:
 • Tiket pesawat: Rp 9.690.000
+• Visa on Arrival (VOA) USD 290: Rp 5.320.000
 • Biaya void tiket: Rp 200.000
-• Visa on Arrival (VOA): USD 290
 
-💰 Total: Rp 9.890.000 + USD 290
+💰 Total: Rp 15.210.000 (Lima Belas Juta Dua Ratus Sepuluh Ribu Rupiah)
 
 🔗 Link Invoice: https://invoicesus.vercel.app/dar/raudatul
 🔑 Kode PIN Akses: 0001
 
-💳 Pembayaran rupiah bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
+💳 Bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
 • Mandiri: 1550010616962
 • Jago: 100598361895
 • GoPay: 081311506025
 
-Untuk VOA USD 290, nanti kita konfirmasi cara bayarnya ya. Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏✈️`;
+Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏✈️`;
 
             navigator.clipboard.writeText(waScript).then(() => {
                 showToast("SCRIPT PESAN WA RAUDATUL BERHASIL DISALIN!");
