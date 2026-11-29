@@ -4673,6 +4673,60 @@ body[data-view="offer"] #packSection {
                     <span>Buka Invoice Raudatul Janah</span>
                 </a>
             </div>
+
+            <!-- Prima - Landing Page Card -->
+            <div class="invoice-card" id="card-prima" data-id="prima" data-month="2026-11" data-amount="500000" data-client="prima landing page website web 500000 500.000 #inv/pr/2026/11/001 november 2026">
+                <div>
+                    <div class="card-top">
+                        <div class="client-title">Prima (Landing Page)</div>
+                        <div class="status-badge-group">
+                            <span class="payment-status-pill status-unpaid" onclick="togglePaymentStatus('prima')">
+                                🔴 BELUM LUNAS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="ref-code">
+                        <span>REF: #INV/PR/2026/11/001 &bull; Landing Page</span>
+                        <span class="month-tag">November 2026</span>
+                    </div>
+
+                    <div class="project-desc">
+                        Pembuatan satu halaman landing page, tampil rapi di HP dan laptop. Total: Rp 500.000.
+                    </div>
+
+                    <div class="slug-box">
+                        <span class="slug-url">invoicesus.vercel.app/dar/prima</span>
+                        <div class="btn-row-flex">
+                            <button class="slug-copy-btn" onclick="copySlug('https://invoicesus.vercel.app/dar/prima')">Salin Link</button>
+                            <button class="slug-copy-btn" style="background:#ffffff; color:#000000;" onclick="copyWaScriptPrima()">Salin Script WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Financial Net Profit Breakdown Box -->
+                    <div class="financial-breakdown-box">
+                        <div class="fin-row">
+                            <span class="fin-label">TOTAL INVOICE:</span>
+                            <span class="fin-val">Rp 500.000</span>
+                        </div>
+                        <div class="fin-row">
+                            <span class="fin-label">BIAYA OPERASIONAL:</span>
+                            <span class="fin-val" id="costValPrima">Rp 0</span>
+                        </div>
+                        <div class="fin-row net-profit-row">
+                            <span class="fin-label">KEUNTUNGAN BERSIH:</span>
+                            <div class="net-profit-flex">
+                                <span class="net-profit-val" id="profitValPrima">Rp 500.000</span>
+                                <button class="edit-profit-btn" onclick="openProfitModal('prima')">Edit profit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/dar/prima" class="action-btn">
+                    <span>Buka Invoice Prima</span>
+                </a>
+            </div>
             <!--/dar-only-->
         </div>
 
@@ -5239,7 +5293,8 @@ body[data-view="offer"] #packSection {
             haarits: "UNPAID",
             ahmad: "UNPAID",
             bedul: "UNPAID",
-            raudatul: "UNPAID"
+            raudatul: "UNPAID",
+            prima: "UNPAID"
         }/*/dar-only*/;
 
         function getStoredNumber(key, fallback) {
@@ -5705,7 +5760,8 @@ body[data-view="offer"] #packSection {
             { id: "bangbabas", name: "Bang Babas (Website Testimoni Muthowif)", month: "2026-11", monthLabel: "November 2026", gross: 650000 },
             { id: "haarits", name: "M. Haarits Abdulmalik Ramadhani (VOA Mesir)", month: "2026-11", monthLabel: "November 2026", gross: 5045000 },
             { id: "ahmad", name: "Ahmad (UGC Video Marketing + Poster)", month: "2026-11", monthLabel: "November 2026", gross: 300000 },
-            { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 }
+            { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 },
+            { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -11741,6 +11797,33 @@ Mohon konfirmasi atau kirimkan bukti transfer setelah pembayaran ya mas. Terima 
 
         function copyWaScriptBedul() {
             copyWaScriptAhmad();
+        }
+
+        function copyWaScriptPrima() {
+            const waScript = `Assalamu'alaikum, Kak Prima 🙏
+
+Berikut invoice untuk pembuatan landing page:
+
+📋 Rincian:
+• Pembuatan landing page (1 halaman): Rp 500.000
+
+💰 Total: Rp 500.000 (Lima Ratus Ribu Rupiah)
+
+🔗 Link Invoice: https://invoicesus.vercel.app/dar/prima
+🔑 Kode PIN Akses: 0001
+
+💳 Bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
+• Mandiri: 1550010616962
+• Jago: 100598361895
+• GoPay: 081311506025
+
+Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏`;
+
+            navigator.clipboard.writeText(waScript).then(() => {
+                showToast("SCRIPT PESAN WA PRIMA BERHASIL DISALIN!");
+            }).catch(() => {
+                showToast("GAGAL MENYALIN SCRIPT");
+            });
         }
 
         function copyWaScriptRaudatul() {
