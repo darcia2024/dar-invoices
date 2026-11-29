@@ -121,6 +121,7 @@ const defaultState = {
     bangbabas: "UNPAID",
     raudatul: "UNPAID",
     prima: "UNPAID",
+    "umrahme-dreammecca-desember": "UNPAID",
   },
   dpAmounts: {
     tehumi: 100000,

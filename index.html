@@ -4727,6 +4727,60 @@ body[data-view="offer"] #packSection {
                     <span>Buka Invoice Prima</span>
                 </a>
             </div>
+
+            <!-- Dreammecca Umrahme - Batch Desember 2026 (19 Pax) Card -->
+            <div class="invoice-card" id="card-umrahme-dreammecca-desember" data-id="umrahme-dreammecca-desember" data-month="2026-12" data-amount="665000" data-client="dreammecca umrahme hilmy hafizh umroh akhir tahun 12d batch desember 19 pax 19 jamaah pullman zamzam royal majestic ansr golden tulip 665000 665.000 #inv/dm-um/2026/12/001 desember 2026">
+                <div>
+                    <div class="card-top">
+                        <div class="client-title">Dreammecca - Umrahme (19 Pax)</div>
+                        <div class="status-badge-group">
+                            <span class="payment-status-pill status-unpaid" onclick="togglePaymentStatus('umrahme-dreammecca-desember')">
+                                🔴 BELUM LUNAS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="ref-code">
+                        <span>REF: #INV/DM-UM/2026/12/001 &bull; Umrahme Batch Desember</span>
+                        <span class="month-tag">Desember 2026</span>
+                    </div>
+
+                    <div class="project-desc">
+                        Layanan Sistem Digital Umrahme untuk 19 Jamaah Umroh Akhir Tahun 12D (berangkat 9 Desember 2026) @Rp 35.000 / pax. Hotel: Pullman Zamzam / Royal Majestic &amp; Al-Ansr Golden Tulip. Total: Rp 665.000.
+                    </div>
+
+                    <div class="slug-box">
+                        <span class="slug-url">invoicesus.vercel.app/dreammecca-desember</span>
+                        <div class="btn-row-flex">
+                            <button class="slug-copy-btn" onclick="copySlug('https://invoicesus.vercel.app/dreammecca-desember')">Salin Link</button>
+                            <button class="slug-copy-btn" style="background:#ffffff; color:#000000;" onclick="copyWaScriptDreammeccaDesember()">Salin Script WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Financial Net Profit Breakdown Box -->
+                    <div class="financial-breakdown-box">
+                        <div class="fin-row">
+                            <span class="fin-label">TOTAL INVOICE:</span>
+                            <span class="fin-val">Rp 665.000</span>
+                        </div>
+                        <div class="fin-row">
+                            <span class="fin-label">BIAYA OPERASIONAL:</span>
+                            <span class="fin-val" id="costValUmrahmeDreammeccaDesember">Rp 0</span>
+                        </div>
+                        <div class="fin-row net-profit-row">
+                            <span class="fin-label">KEUNTUNGAN BERSIH:</span>
+                            <div class="net-profit-flex">
+                                <span class="net-profit-val" id="profitValUmrahmeDreammeccaDesember">Rp 665.000</span>
+                                <button class="edit-profit-btn" onclick="openProfitModal('umrahme-dreammecca-desember')">Edit profit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/dreammecca-desember" class="action-btn">
+                    <span>Buka Invoice Dreammecca (Desember)</span>
+                </a>
+            </div>
             <!--/dar-only-->
         </div>
 
@@ -5294,7 +5348,8 @@ body[data-view="offer"] #packSection {
             ahmad: "UNPAID",
             bedul: "UNPAID",
             raudatul: "UNPAID",
-            prima: "UNPAID"
+            prima: "UNPAID",
+            "umrahme-dreammecca-desember": "UNPAID"
         }/*/dar-only*/;
 
         function getStoredNumber(key, fallback) {
@@ -5761,7 +5816,8 @@ body[data-view="offer"] #packSection {
             { id: "haarits", name: "M. Haarits Abdulmalik Ramadhani (VOA Mesir)", month: "2026-11", monthLabel: "November 2026", gross: 5045000 },
             { id: "ahmad", name: "Ahmad (UGC Video Marketing + Poster)", month: "2026-11", monthLabel: "November 2026", gross: 300000 },
             { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 },
-            { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 }
+            { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 },
+            { id: "umrahme-dreammecca-desember", name: "Dreammecca - Umrahme (Batch Desember - 19 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 665000 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -11797,6 +11853,62 @@ Mohon konfirmasi atau kirimkan bukti transfer setelah pembayaran ya mas. Terima 
 
         function copyWaScriptBedul() {
             copyWaScriptAhmad();
+        }
+
+        function copyWaScriptDreammeccaDesember() {
+            const waScript = `Assalamu'alaikum Wr. Wb. Mas Hilmy Hafizh (PT Dream Mecca Internasional),
+
+Berikut rincian penagihan resmi Layanan Umrahme (Pendamping Digital Jamaah Umrah) Batch Desember 2026:
+
+No. Invoice: #INV/DM-UM/2026/12/001
+Tanggal: 30 November 2026
+Jatuh Tempo: 14 Desember 2026
+
+*Manifest Jamaah (Total: 19 Pax):*
+Umroh Akhir Tahun 12D - Rabu, 9 Desember 2026 (19 Pax):
+- Syaufiandi Dumjati
+- Akhmad Hadi Kusumah
+- Mad Hasan
+- Anna Saman
+- Nadiya Rosalita
+- Sofyan Prasetyo
+- Sofie Apriliyanti Putri
+- Yuniarti Idris Hiola
+- Farah Syifa Khumaira
+- Abdul Hapiz Muhamad Najib
+- Iah Sutiah Supena
+- Anggoro Barunanto Budiyanto
+- Fibrina Fitrisyanoer
+- Rina Julianti
+- Rizki Pahrudi
+- Mirna Suryani Gozal
+- Adia Bimala Rizki
+- Sunarningsih Soemeri Dullah
+- Athalla Naufal Yudithio
+
+*Perhitungan Biaya:*
+- Total Jamaah: 19 Pax
+- Tarif Satuan: Rp 35.000 / pax
+- Total Tagihan: *Rp 665.000*
+  (Enam Ratus Enam Puluh Lima Ribu Rupiah)
+
+*Pembayaran Transfer Mandiri:*
+Bank Mandiri
+No. Rekening: *1550010616962*
+a.n. *Daru Fahmaa Muliawan*
+
+*Tautan Dokumen Online:*
+https://invoicesus.vercel.app/dreammecca-desember
+(Kode Akses PIN: 0001)
+
+Terima kasih atas kerja sama dan kepercayaannya.
+Wassalamu'alaikum Wr. Wb.`;
+
+            navigator.clipboard.writeText(waScript).then(() => {
+                showToast("SCRIPT PESAN WA DREAMMECCA DESEMBER BERHASIL DISALIN!");
+            }).catch(() => {
+                showToast("GAGAL MENYALIN SCRIPT");
+            });
         }
 
         function copyWaScriptPrima() {

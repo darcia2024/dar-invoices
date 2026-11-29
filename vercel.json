@@ -213,6 +213,22 @@
       "destination": "/fikih-umrah/index.html"
     },
     {
+      "source": "/dreammecca-desember",
+      "destination": "/dreammecca-desember/index.html"
+    },
+    {
+      "source": "/dreammecca-december",
+      "destination": "/dreammecca-desember/index.html"
+    },
+    {
+      "source": "/dreammecca-12",
+      "destination": "/dreammecca-desember/index.html"
+    },
+    {
+      "source": "/umrahme-desember",
+      "destination": "/dreammecca-desember/index.html"
+    },
+    {
       "source": "/dreammecca-november",
       "destination": "/dreammecca-november/index.html"
     },
