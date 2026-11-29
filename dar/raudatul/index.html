@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/brand/invoice.css?v=8">
+    <link rel="stylesheet" href="/brand/invoice.css?v=9">
 </head>
 <body data-account="1550010616962">
 
@@ -43,51 +43,121 @@
 
         <section class="inv-meta">
             <div>
-                <span class="label">Untuk</span>
+                <span class="label">Ditagihkan kepada</span>
                 <strong>Raudatul Janah</strong>
+                <span>1 penumpang dewasa</span>
             </div>
             <div>
-                <span class="label">Tanggal</span>
+                <span class="label">Tanggal invoice</span>
                 <strong>29 November 2026</strong>
+                <span>Berangkat 13 Des 2026</span>
             </div>
             <div>
                 <span class="label">Layanan</span>
                 <strong>Tiket Pesawat &amp; VOA</strong>
+                <span>Jakarta → Kairo</span>
+            </div>
+        </section>
+
+        <section class="inv-trip">
+            <div class="sec-head">
+                <span class="label">Rencana perjalanan</span>
+                <span class="sub">Emirates · Kelas Ekonomi · Sekali jalan</span>
+            </div>
+
+            <div class="leg">
+                <div class="leg-date"><b>13</b><span>Des · Min</span></div>
+                <div class="leg-route">
+                    <div class="pt">
+                        <b class="num">17:45</b>
+                        <span class="code">CGK · Jakarta</span>
+                        <small>Soekarno-Hatta, Terminal 3</small>
+                    </div>
+                    <div class="dur">8 j 15 m</div>
+                    <div class="pt end">
+                        <b class="num">23:00</b>
+                        <span class="code">DXB · Dubai</span>
+                        <small>Dubai International, Terminal 3</small>
+                    </div>
+                </div>
+                <div class="leg-flight"><b>EK 357</b><small>Emirates · Ekonomi · Termasuk makan</small></div>
+            </div>
+
+            <div class="layover">Transit di Dubai 5 jam 10 menit · Terminal 3</div>
+
+            <div class="leg">
+                <div class="leg-date"><b>14</b><span>Des · Sen</span></div>
+                <div class="leg-route">
+                    <div class="pt">
+                        <b class="num">04:10</b>
+                        <span class="code">DXB · Dubai</span>
+                        <small>Dubai International, Terminal 3</small>
+                    </div>
+                    <div class="dur">4 j 15 m</div>
+                    <div class="pt end">
+                        <b class="num">06:25</b>
+                        <span class="code">CAI · Kairo</span>
+                        <small>Cairo International, Terminal 2</small>
+                    </div>
+                </div>
+                <div class="leg-flight"><b>EK 929</b><small>Emirates · Ekonomi · Termasuk makan</small></div>
+            </div>
+
+            <p class="trip-note">Total perjalanan ± 17 jam 40 menit · semua jam dalam waktu setempat</p>
+        </section>
+
+        <section class="inv-meta inv-pax">
+            <div>
+                <span class="label">Penumpang</span>
+                <strong>Ms Raudatul Janah</strong>
+                <span>Dewasa · kursi belum dipilih</span>
+            </div>
+            <div>
+                <span class="label">Bagasi tercatat</span>
+                <strong>2 koli × 23 kg</strong>
+                <span>Maks. 150 cm per koli</span>
+            </div>
+            <div>
+                <span class="label">Bagasi kabin</span>
+                <strong>1 koli × 7 kg</strong>
+                <span>Maks. 115 cm</span>
             </div>
         </section>
 
         <table class="inv-items">
             <thead>
-                <tr><th>Item</th><th>Harga</th></tr>
+                <tr><th>Rincian</th><th class="qty">Jml</th><th>Harga</th></tr>
             </thead>
             <tbody>
                 <tr>
                     <td>
-                        <div class="item">Tiket pesawat Emirates · Jakarta → Kairo</div>
-                        <div class="desc">EK 357 · Jakarta (CGK) → Dubai (DXB) · Minggu, 13 Des 2026 · 17:45 – 23:00</div>
-                        <div class="desc">EK 929 · Dubai (DXB) → Kairo (CAI) · Senin, 14 Des 2026 · 04:10 – 06:25</div>
-                        <div class="desc">1 penumpang (Ms Raudatul Janah) · Ekonomi · Bagasi 2 × 23 kg, kabin 7 kg</div>
+                        <div class="item">Tiket pesawat Jakarta → Kairo</div>
+                        <div class="desc">Emirates EK 357 + EK 929 via Dubai · Ekonomi · 13–14 Des 2026</div>
                     </td>
+                    <td class="qty">1 pax</td>
                     <td class="num">Rp 9.690.000</td>
                 </tr>
                 <tr>
                     <td>
-                        <div class="item">Visa on Arrival (VOA)</div>
-                        <div class="desc">USD 290</div>
+                        <div class="item">Visa on Arrival (VOA) Mesir</div>
+                        <div class="desc">USD 290, dibayar dalam rupiah</div>
                     </td>
+                    <td class="qty">1 orang</td>
                     <td class="num">Rp 5.320.000</td>
                 </tr>
                 <tr>
                     <td>
                         <div class="item">Biaya void tiket</div>
+                        <div class="desc">Biaya administrasi pembatalan (void) tiket</div>
                     </td>
+                    <td class="qty">1×</td>
                     <td class="num">Rp 200.000</td>
                 </tr>
             </tbody>
         </table>
 
         <div class="inv-total">
-            <span>Total</span>
+            <span>Total tagihan</span>
             <strong class="num">Rp 15.210.000</strong>
         </div>
         <div class="inv-words">lima belas juta dua ratus sepuluh ribu rupiah</div>
@@ -124,7 +194,10 @@
             </div>
         </section>
         <ul class="inv-notes">
-            <li>Kirim bukti transfer lewat WA 081311506025 setelah membayar.</li>
+            <li>Kirim bukti transfer lewat WA 081311506025 setelah membayar. Pembayaran dianggap lunas setelah dana diterima.</li>
+            <li>Kode booking dikirim terpisah lewat WA, jangan dibagikan ke orang lain.</li>
+            <li>Siapkan paspor yang masih berlaku minimal 6 bulan dari tanggal keberangkatan.</li>
+            <li>Datang ke bandara paling lambat 3 jam sebelum keberangkatan. Jadwal bisa berubah sesuai kebijakan maskapai.</li>
         </ul>
     </main>
 

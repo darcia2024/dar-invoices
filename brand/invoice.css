@@ -69,6 +69,33 @@ button { font: inherit; cursor: pointer; }
 .inv-items .incl { color: var(--muted); font-size: 12px; }
 
 .inv-items tbody tr:last-child td { border-bottom: 0; }
+.inv-items .qty { text-align: center; white-space: nowrap; color: var(--muted); font-size: 12px; padding-left: 12px; padding-right: 12px; }
+.inv-items th.qty { color: var(--muted); }
+
+/* Section heading: label on the left, a short summary on the right, ruled underneath */
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--text); }
+.sec-head .label { margin: 0; }
+.sec-head .sub { font-size: 12px; color: var(--muted); }
+
+/* Flight itinerary: one row per flight, date | route | flight number */
+.inv-trip { margin: 0 0 28px; }
+.leg { display: grid; grid-template-columns: 58px minmax(0, 1fr) 120px; gap: 18px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.leg-date { text-align: center; padding-right: 14px; border-right: 1px solid var(--line); }
+.leg-date b { display: block; font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -.5px; }
+.leg-date span { display: block; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-top: 5px; }
+.leg-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.leg-route .pt b { display: block; font-size: 19px; font-weight: 700; line-height: 1.15; }
+.leg-route .pt .code { display: block; font-size: 13px; font-weight: 600; }
+.leg-route .pt small { display: block; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.leg-route .pt.end { text-align: right; }
+.leg-route .dur { min-width: 76px; text-align: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.leg-route .dur::before { content: "✈"; display: block; font-size: 13px; color: var(--text); padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1px dashed #bdb3a0; }
+.leg-flight { text-align: right; }
+.leg-flight b { display: block; font-weight: 600; }
+.leg-flight small { display: block; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.layover { padding: 9px 0 9px 76px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-style: italic; }
+.trip-note { margin-top: 8px; text-align: right; color: var(--muted); font-size: 11px; }
+.inv-meta.inv-pax { margin-top: 0; }
 .inv-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 16px 0 14px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--text); }
 .inv-total span { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; }
 .inv-total strong { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
@@ -152,6 +179,15 @@ button { font: inherit; cursor: pointer; }
     .inv-pay .logo { width: 64px; flex-shrink: 0; margin: 0; }
     .inv-pay .logo img { max-width: 64px; }
     .inv-pay .row { flex: 1; justify-content: space-between; flex-wrap: nowrap; }
+    .leg { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; }
+    .leg-date { padding-right: 10px; }
+    .leg-date b { font-size: 22px; }
+    .leg-route { gap: 8px; }
+    .leg-route .pt b { font-size: 16px; }
+    .leg-route .dur { min-width: 56px; }
+    .leg-flight { grid-column: 2; text-align: left; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .layover { padding-left: 58px; }
+    .inv-items .qty { padding-left: 8px; padding-right: 8px; }
     .inv-sign { grid-template-columns: 1fr; gap: 16px; }
     .inv-sign .sig { justify-self: end; }
 }
@@ -159,7 +195,7 @@ button { font: inherit; cursor: pointer; }
 @media print {
     body { background: #fff; padding: 0; }
     .inv-gate, .inv-tools, .inv-toast, .inv-foot .acc button, .inv-pay button { display: none !important; }
-    .inv-sign { break-inside: avoid; }
+    .inv-sign, .leg, .inv-pay { break-inside: avoid; }
     .addon:not(.on), .inv-confirm, .inv-addons > p { display: none !important; }
     .inv-addons:not(.has-on) { display: none; }
     .addon .box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
