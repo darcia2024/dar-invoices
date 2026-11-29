@@ -132,6 +132,9 @@ function normalizeExchange(value) {
         modal2: Math.max(0, Number(d.modal2) || 0),
         // Restok (e.g. pound from a TKW): its kurs became the kurs modal.
         restock: d.dir === 'beli' && d.restock === true,
+        // "Potong titipan": what the customer paid came out of their titipan (move depositMoveId).
+        depositPersonId: String(d.depositPersonId || '').slice(0, 80),
+        depositMoveId: String(d.depositMoveId || '').slice(0, 80),
         by: String(d.by || '').slice(0, 40),
         demo: d.demo === true,
         createdAt: Number(d.createdAt) || Date.now()
@@ -186,6 +189,8 @@ function normalizeDeposits(value) {
         bankKey: String(m.bankKey || '').slice(0, 40),
         bankDelta: Math.round(Number(m.bankDelta) || 0),
         tradeId: String(m.tradeId || ''),
+        // Set when the money was taken out of the titipan by a Catat tukar ("Potong titipan").
+        dealId: String(m.dealId || '').slice(0, 80),
         note: String(m.note || '').slice(0, 160),
         by: String(m.by || '').slice(0, 40),
         demo: m.demo === true,
@@ -1676,10 +1681,30 @@ function showDealAmount(n, currency) {
 
 // Where one side's money comes from or goes to: a bank for rupiah, a place in Aset otherwise.
 function dealSourceOptions(currency, selected, side) {
-    if (currency === 'IDR') return bankOptionsHTML(selected);
-    const list = exchangeState.holdings.filter(h => h.currency === currency);
-    return list.map(h => `<option value="${escapeHTML(h.id)}"${h.id === selected ? ' selected' : ''}>${escapeHTML(placeName(h))}${FX_LIMITED ? '' : ` · ${fxQty(h.amount)} ${h.currency}`}</option>`).join('')
-        + `<option value=""${selected === '' ? ' selected' : ''}>${side === 'in' ? 'Tidak ke tempat di Aset' : 'Tidak dari tempat di Aset'}</option>`;
+    const base = currency === 'IDR' ? bankOptionsHTML(selected)
+        : exchangeState.holdings.filter(h => h.currency === currency).map(h => `<option value="${escapeHTML(h.id)}"${h.id === selected ? ' selected' : ''}>${escapeHTML(placeName(h))}${FX_LIMITED ? '' : ` · ${fxQty(h.amount)} ${h.currency}`}</option>`).join('')
+            + `<option value=""${selected === '' ? ' selected' : ''}>${side === 'in' ? 'Tidak ke tempat di Aset' : 'Tidak dari tempat di Aset'}</option>`;
+    return base + (side === 'in' ? dealDepositOptions(currency, selected) : '');
+}
+
+// "Potong titipan": the customer already left this money with the owner (Titipan), so what
+// they pay for this exchange is taken from their titipan instead of arriving in a bank/place.
+const DEAL_DEP_PREFIX = 'dep:';
+function dealDepositAvailable(personId, currency) {
+    const bal = (depositBalances().byPerson[personId] || {})[currency] || 0;
+    const old = exchangeState.deals.find(x => x.id === dealEditId);
+    const oldMove = old && old.depositMoveId ? exchangeState.deposits.moves.find(m => m.id === old.depositMoveId) : null;
+    const back = oldMove && oldMove.personId === personId && oldMove.currency === currency ? oldMove.amount : 0;
+    return currency === 'IDR' ? Math.round(bal + back) : Math.round((bal + back) * 100) / 100;
+}
+function dealDepositOptions(currency, selected) {
+    if (FX_LIMITED) return '';
+    const people = exchangeState.deposits.people.filter(p => dealDepositAvailable(p.id, currency) > 0 || selected === DEAL_DEP_PREFIX + p.id);
+    if (!people.length) return '';
+    return `<optgroup label="Potong titipan">${people.map(p => {
+        const v = DEAL_DEP_PREFIX + p.id;
+        return `<option value="${escapeHTML(v)}"${v === selected ? ' selected' : ''}>Potong titipan · ${escapeHTML(p.name)} (sisa ${fxAmount(dealDepositAvailable(p.id, currency), currency)})</option>`;
+    }).join('')}</optgroup>`;
 }
 
 function dealDefaultSource(currency) {
@@ -1845,7 +1870,7 @@ function openDealDialog(id = '') {
         document.getElementById('fxDealRestock').checked = !!d.restock;
         setDealRateField(dealRateOf(d));
         const outSrc = d.dir === 'beli' ? d.bankKey : d.holdingId;
-        const inSrc = d.dir === 'beli' ? d.holdingId : d.dir === 'swap' ? d.holdingId2 : d.bankKey;
+        const inSrc = d.depositPersonId ? DEAL_DEP_PREFIX + d.depositPersonId : d.dir === 'beli' ? d.holdingId : d.dir === 'swap' ? d.holdingId2 : d.bankKey;
         setDealSources(outSrc, inSrc);
         dealLastTyped = 'amount';
         dealFirstSide = 'out';
@@ -1876,8 +1901,10 @@ function readDeal() {
     const outAmt = parseDealAmount(document.getElementById('fxDealOutAmt').value, outC);
     const inAmt = parseDealAmount(document.getElementById('fxDealInAmt').value, inC);
     const outSrc = document.getElementById('fxDealOutFrom').value;
-    const inSrc = document.getElementById('fxDealInTo').value;
-    const base = { name: document.getElementById('fxDealName').value.trim().slice(0, 80), date: document.getElementById('fxDealDate').value || localDateKey() };
+    const inPick = document.getElementById('fxDealInTo').value;
+    const depositPersonId = inPick.startsWith(DEAL_DEP_PREFIX) ? inPick.slice(DEAL_DEP_PREFIX.length) : '';
+    const inSrc = depositPersonId ? '' : inPick;
+    const base = { name: document.getElementById('fxDealName').value.trim().slice(0, 80), date: document.getElementById('fxDealDate').value || localDateKey(), depositPersonId };
     if (inC === 'IDR') return { ...base, dir: 'jual', currency: outC, qty: outAmt, holdingId: outSrc, idr: inAmt, bankKey: inSrc };
     if (outC === 'IDR') return { ...base, dir: 'beli', currency: inC, qty: inAmt, holdingId: inSrc, idr: outAmt, bankKey: outSrc, restock: document.getElementById('fxDealRestock').checked };
     return { ...base, dir: 'swap', currency: outC, qty: outAmt, holdingId: outSrc, currency2: inC, qty2: inAmt, holdingId2: inSrc, idr: 0, bankKey: '' };
@@ -1893,6 +1920,7 @@ function renderDealPreview() {
     const d = readDeal();
     const s = dealSides(d);
     const lines = [];
+    document.getElementById('fxDealInToLabel').textContent = d.depositPersonId ? 'Dibayar dari' : s.in.c === 'IDR' ? 'Masuk ke bank' : 'Masuk ke';
     if (FX_LIMITED) {
         // No kurs modal, profit or balances for a limited login: just the kurs of this exchange.
         if (s.out.amount && s.in.amount) {
@@ -1942,6 +1970,12 @@ function renderDealPreview() {
         const after = now + (d.dir === 'beli' ? -d.idr : d.idr);
         lines.push(`Saldo ${escapeHTML(bankNameOf(d.bankKey))} ${formatIDR(now)} → <b class="${after < 0 ? 'is-minus' : ''}">${formatIDR(after)}</b>`);
     }
+    const person = d.depositPersonId ? depositPerson(d.depositPersonId) : null;
+    if (person && s.in.amount) {
+        const now = dealDepositAvailable(person.id, s.in.c);
+        const after = s.in.c === 'IDR' ? now - s.in.amount : Math.round((now - s.in.amount) * 100) / 100;
+        lines.push(`Titipan ${escapeHTML(person.name)}: ${fxAmount(now, s.in.c)} → <b class="${after < 0 ? 'is-minus' : ''}">${fxAmount(after, s.in.c)}</b>${after < 0 ? ' (titipannya kurang)' : ''}`);
+    }
     document.getElementById('fxDealPreview').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
 }
 
@@ -1961,9 +1995,17 @@ function handleDealSubmit(event) {
     const error = document.getElementById('fxDealError');
     const s = dealSides(input);
     if (!(s.out.amount > 0) || !(s.in.amount > 0)) { error.textContent = 'Isi jumlah yang kamu kasih dan yang kamu terima.'; return; }
+    const depPerson = input.depositPersonId ? depositPerson(input.depositPersonId) : null;
+    if (input.depositPersonId && !depPerson) { error.textContent = 'Orang titipannya tidak ditemukan.'; return; }
+    if (depPerson && s.in.amount > dealDepositAvailable(depPerson.id, s.in.c) + 0.001) {
+        error.textContent = `Titipan ${depPerson.name} cuma ${fxAmount(dealDepositAvailable(depPerson.id, s.in.c), s.in.c)}.`;
+        return;
+    }
     const old = exchangeState.deals.find(x => x.id === dealEditId);
     if (old) {
         applyDeal(old, -1);
+        const oldMove = old.depositMoveId && exchangeState.deposits.moves.find(m => m.id === old.depositMoveId);
+        if (oldMove) removeDepositMove(oldMove, false);
         exchangeState.deals = exchangeState.deals.filter(x => x.id !== old.id);
     }
     if (isBankKey(input.bankKey)) rememberExpenseBank(input.bankKey);
@@ -1987,6 +2029,21 @@ function handleDealSubmit(event) {
         createdAt: old ? old.createdAt : Date.now()
     };
     applyDeal(deal, 1);
+    if (depPerson) {
+        // Taken out of the customer's titipan; the money is already in the owner's hands.
+        const p = dealPairOf(s.out.c, s.in.c);
+        const move = {
+            id: 'dep-' + crypto.randomUUID(), personId: depPerson.id, type: 'ambil', currency: s.in.c, amount: s.in.amount,
+            rate: 0, idr: 0, date: deal.date, bankKey: '', bankDelta: 0, tradeId: '', dealId: deal.id,
+            note: `Tukar → ${fxAmount(s.out.amount, s.out.c)} · kurs ${dealRateText(dealRateOf(deal), p.weak, p.strong)}`.slice(0, 160),
+            demo: false, by: deal.by || recordedBy(), createdAt: Date.now()
+        };
+        exchangeState.deposits.moves.push(move);
+        deal.depositMoveId = move.id;
+    } else {
+        deal.depositPersonId = '';
+        deal.depositMoveId = '';
+    }
     exchangeState.deals.push(deal);
     // The next exchange of the same kind starts from this kurs (kurs beli has its own setting).
     if (deal.dir === 'jual') exchangeState.rates[deal.currency].sell = dealRateOf(deal);
@@ -2007,8 +2064,11 @@ function deleteDeal() {
     const d = exchangeState.deals.find(x => x.id === dealEditId);
     if (!d) return;
     const s = dealSides(d);
-    if (!confirm(`Hapus catatan tukar ${d.name ? d.name + ': ' : ''}${fxAmount(s.in.amount, s.in.c)} → ${fxAmount(s.out.amount, s.out.c)}?\nJumlah di Aset dan saldo bank dikembalikan.`)) return;
+    const move = d.depositMoveId ? exchangeState.deposits.moves.find(m => m.id === d.depositMoveId) : null;
+    const person = move ? depositPerson(move.personId) : null;
+    if (!confirm(`Hapus catatan tukar ${d.name ? d.name + ': ' : ''}${fxAmount(s.in.amount, s.in.c)} → ${fxAmount(s.out.amount, s.out.c)}?\nJumlah di Aset dan saldo bank dikembalikan.${person ? `\nTitipan ${person.name} dikembalikan ${fxAmount(move.amount, move.currency)}.` : ''}`)) return;
     applyDeal(d, -1);
+    if (move) removeDepositMove(move, false);
     exchangeState.deals = exchangeState.deals.filter(x => x.id !== d.id);
     document.getElementById('fxDealDialog').close();
     saveExchangeAndSync();
@@ -2473,6 +2533,8 @@ function dealPlaceText(d) {
     if (d.dir === 'beli' && nameOf(d.holdingId)) parts.push(`masuk ke ${nameOf(d.holdingId)}`);
     if (d.dir !== 'beli' && nameOf(d.holdingId)) parts.push(`dari ${nameOf(d.holdingId)}`);
     if (d.dir === 'swap' && nameOf(d.holdingId2)) parts.push(`masuk ke ${nameOf(d.holdingId2)}`);
+    const dep = d.depositPersonId ? depositPerson(d.depositPersonId) : null;
+    if (dep) parts.push(`potong titipan ${dep.name}`);
     return parts.map(escapeHTML).join(' · ');
 }
 
@@ -2864,6 +2926,13 @@ function deleteDepositMove(id) {
     const m = exchangeState.deposits.moves.find(x => x.id === id);
     const person = m && depositPerson(m.personId);
     if (!m) return;
+    const deal = m.dealId ? exchangeState.deals.find(d => d.id === m.dealId) : null;
+    if (deal) {
+        alert('Ini potongan dari Catat tukar. Ubah atau hapus lewat catatan tukarnya ya.');
+        document.getElementById('fxHistoryDialog').close();
+        openDealDialog(deal.id);
+        return;
+    }
     const extra = [m.bankDelta ? `Saldo ${bankNameOf(m.bankKey)} dikembalikan.` : '', m.tradeId ? `Stok ${m.currency} dari pencairan ini ikut dihapus.` : ''].filter(Boolean).join(' ');
     if (!confirm(`Hapus ${FX_MOVE_TYPES[m.type].short.toLowerCase()} ${fxAmount(m.amount, m.currency)} (${person ? person.name : ''}, ${formatShortDate(m.date)})?${extra ? '\n' + extra : ''}`)) return;
     removeDepositMove(m);
@@ -2892,7 +2961,7 @@ function renderDepositHistory() {
     document.getElementById('fxHistoryList').innerHTML = moves.length ? moves.map(m => `
         <div class="fx-move-row is-${m.type}">
             <span class="log-row-main">
-                <span class="log-row-title"><em class="fx-tag">${FX_MOVE_TYPES[m.type].short}</em> ${m.type === 'setor' ? '+' : '−'}${fxAmount(m.amount, m.currency)}</span>
+                <span class="log-row-title"><em class="fx-tag">${m.dealId ? 'Tukar' : FX_MOVE_TYPES[m.type].short}</em> ${m.type === 'setor' ? '+' : '−'}${fxAmount(m.amount, m.currency)}</span>
                 <span class="log-row-pos">${escapeHTML(formatShortDate(m.date))}${m.type === 'kirim' ? ` · dikirim ${formatIDR(m.idr)} (kurs ${fxRate(m.rate)})` : ''}${m.bankKey ? ' · ' + escapeHTML(bankNameOf(m.bankKey)) : ''}${m.note ? ' · ' + escapeHTML(m.note) : ''} ${byTag(m)}</span>
             </span>
             <button type="button" class="fx-move-del" onclick="deleteDepositMove('${escapeHTML(m.id)}')" aria-label="Hapus mutasi">×</button>
@@ -2913,7 +2982,7 @@ function copyDepositStatement() {
         '',
         parts.length ? parts.map(c => `💰 *${fxAmount(bal[c], c)}*`).join('\n') : 'Saldo: 0',
         moves.length ? '\nMutasi terakhir:' : '',
-        ...moves.map(m => `• ${formatShortDate(m.date)} ${FX_MOVE_TYPES[m.type].short} ${fxAmount(m.amount, m.currency)}${m.type === 'kirim' ? ` → ${formatIDR(m.idr)}` : ''}`),
+        ...moves.map(m => `• ${formatShortDate(m.date)} ${m.dealId ? 'Tukar' : FX_MOVE_TYPES[m.type].short} ${m.type === 'setor' ? '+' : '−'}${fxAmount(m.amount, m.currency)}${m.type === 'kirim' ? ` → ${formatIDR(m.idr)}` : m.dealId && m.note ? ` (${m.note.replace(/^Tukar /, '')})` : ''}`),
         '',
         'Kalau ada yang tidak sesuai, kabari ya 🙏'
     ].filter(l => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
