@@ -246,6 +246,33 @@ function weeklyMessage(state, ws, today) {
   };
 }
 
+// DAR's own account on the 1st: time to move this month's salary from Mandiri (business) to
+// Jago (personal). The salary is the month's routine plan items (the last month that has some,
+// since the new month's plan is only made when the dashboard opens). Null when already paid.
+function salaryMessage(state, today) {
+  const month = today.slice(0, 7);
+  const plans = (state && state.expensePlans) || {};
+  const months = Object.keys(plans).filter((m) => m <= month && Array.isArray(plans[m]) && plans[m].some((p) => p && p.recurring)).sort();
+  const source = months[months.length - 1];
+  if (!source) return null;
+  const items = plans[source].filter((p) => p && p.recurring && !p.demo);
+  const need = items.reduce((s, p) => s + (Number(p.planned) || 0), 0);
+  const details = (state && state.bankAccountDetails) || {};
+  const paid = Number((details.gaji || {})[month]) || 0;
+  if (!need || paid >= need) return null;
+  const balances = (state && state.bankBalances) || {};
+  const mandiri = Number(balances.mandiri) || 0;
+  const left = need - paid;
+  const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const thisMonth = MONTHS[Number(month.slice(5, 7)) - 1];
+  const name = (n) => String(n || "").replace(new RegExp(`\\b(${MONTHS.join("|")})\\b`, "g"), thisMonth);
+  const top = items.slice().sort((a, b) => (Number(b.planned) || 0) - (Number(a.planned) || 0)).slice(0, 4)
+    .map((p) => `${name(p.name)} ${money(p.planned)}`).join(", ");
+  const lines = [`Pindahin ${money(left)} dari Mandiri ke Jago (pencet Gajian di dashboard).`, `Isinya: ${top}.`];
+  if (mandiri < left) lines.push(`Saldo Mandiri ${money(mandiri)}, belum cukup. Gajian sebagian dulu, sisanya pas ada tagihan yang cair.`);
+  return { title: "Gajian bulan ini", body: lines.join("\n"), url: "/dar", tag: `dar-gaji-${month}` };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const secret = process.env.CRON_SECRET;
@@ -279,6 +306,13 @@ module.exports = async function handler(req, res) {
           report.push({ ws: ws || "dar", weekly: today, ...(await sendToAccount(ws, weeklyMessage(state, ws, today), isOwner)) });
         }
       }
+      // DAR only, on the 1st: the monthly salary reminder.
+      if (!ws && today.endsWith("-01")) {
+        const salary = salaryMessage(state, today);
+        if (salary && (await redisCommand(["SET", `dar-invoices:push-gaji:dar:${today}`, "1", "NX", "EX", 172800]))) {
+          report.push({ ws: "dar", salary: today, ...(await sendToAccount(ws, salary)) });
+        }
+      }
       const message = dueMessage(state, ws, today);
       if (!message) {
         report.push({ ws: ws || "dar", due: 0 });
@@ -301,3 +335,4 @@ module.exports = async function handler(req, res) {
 module.exports.dueMessage = dueMessage;
 module.exports.reportMessage = reportMessage;
 module.exports.weeklyMessage = weeklyMessage;
+module.exports.salaryMessage = salaryMessage;

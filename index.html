@@ -2166,6 +2166,7 @@ body[data-view="offer"] #packSection {
                 </div>
             </div>
 
+            <div class="bank-group-totals" id="bankGroupTotals" hidden></div>
             <button type="button" class="mobile-section-toggle" aria-expanded="false" data-open="Lihat semua rekening" data-close="Tutup daftar rekening" onclick="toggleMobileSection('bankTrackerCard', this)">Lihat semua rekening</button>
             <!-- Bank Accounts Grid (dirender dari BANK_ACCOUNTS) -->
             <div class="bank-grid" id="bankGrid"></div>
@@ -9160,7 +9161,10 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 const rate = poundRate();
                 if (a.to === 'tunai' && Number(a.pound) > 0) setPoundRate(amount / Number(a.pound));
                 moveBankBalance(a.from, a.to, amount);
-                action.undo = { type: 'move', from: a.from, to: a.to, amount, rate };
+                // Mandiri -> Jago is the monthly salary (business pays the personal side).
+                const salary = salaryEnabled() && a.from === SALARY_FROM && a.to === SALARY_TO ? salaryMonth() : '';
+                if (salary) { addSalaryPaid(salary, amount); renderBankGroupTotals(); persistBillingState(); }
+                action.undo = { type: 'move', from: a.from, to: a.to, amount, rate, salary };
                 return `${formatIDR(amount)} dari ${bankNameOf(a.from)} ke ${bankNameOf(a.to)}`;
             }
             if (action.name === 'catat_pengeluaran') {
@@ -9279,6 +9283,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             const findPlan = id => Object.keys(expensePlans).map(m => planItemsOf(m).find(p => p.id === id)).find(Boolean);
             let gone = false;
             if (u.type === 'move') {
+                if (u.salary) addSalaryPaid(u.salary, -u.amount);
                 moveBankBalance(u.to, u.from, u.amount);
                 if (u.to === 'tunai' && u.rate) setPoundRate(u.rate);
             } else if (u.type === 'saldo') {
@@ -9587,6 +9592,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 saldo_bank: { total: cash, per_akun: Object.fromEntries(BANK_ACCOUNTS.map(a => [a.name, Number(bankBalances[a.key]) || 0])), diperbarui: bankBalancesUpdatedAt || null },
                 rekening: BANK_ACCOUNTS.map(a => ({ key: a.key, nama: a.bankName })),
                 kurs_pound: isBankKey('tunai') ? poundRate() : undefined,
+                pisah_uang: salaryEnabled() ? { rekening_bisnis: BUSINESS_ACCOUNTS, rekening_pribadi: BANK_ACCOUNTS.map(a => a.key).filter(k => accountGroup(k) === 'pribadi'), gaji: { bulan: salaryMonth(), dari: SALARY_FROM, ke: SALARY_TO, gaji_sebulan: salaryNeed(salaryMonth()), sudah_dibayar: salaryPaid(salaryMonth()) } } : undefined,
                 dana_darurat: isBankKey('darurat') ? (() => { const v = Number(bankBalances.darurat) || 0, p = emergencyProgress(v); return { saldo: v, kebutuhan_wajib_sebulan: p.month, target: p.steps.map(s => ({ tahap: s.step, bulan: s.months, nominal: s.target })), tahap_sekarang: p.done ? 'selesai' : p.at.step }; })() : undefined,
                 penukaran_valas: typeof exchangeAssistantContext === 'function' ? exchangeAssistantContext() : undefined,
                 rencana_bulan_aktif: planOf(month),
@@ -10306,6 +10312,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             if (document.body.dataset.view === 'plan') renderPlanUI();
             const updatedEl = document.getElementById('bankUpdatedAt');
             if (updatedEl) updatedEl.textContent = bankBalancesUpdatedAt ? `· per ${formatShortDate(bankBalancesUpdatedAt)}` : '';
+            renderBankGroupTotals();
 
             const grid = document.getElementById('bankGrid');
             if (!grid) return;
@@ -10321,7 +10328,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                             <img class="bank-logo-img${acc.logoOnDark ? ' on-dark' : ''}" src="${acc.logo}" alt="${acc.name}" loading="lazy">
                             <span class="bank-tag-primary">${acc.tag}</span>
                         </div>
-                        <span class="bank-item-pct">${val > 0 && pct === 0 ? '&lt;1' : pct}%</span>
+                        ${bankGroupChip(acc.key)}<span class="bank-item-pct">${val > 0 && pct === 0 ? '&lt;1' : pct}%</span>
                     </div>
                     <div class="bank-account-num${number ? '' : ' is-empty'}">${number ? escapeHTML(number) : (acc.wallet ? 'No. HP belum diisi' : 'No. rekening belum diisi')}</div>
                     <div class="bank-balance-amount">${formatIDR(val)}</div>
@@ -10337,16 +10344,17 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
         function bankCardActions(key) {
             const edit = document.documentElement.classList.contains('is-limited') ? '' : `<button type="button" class="bank-copy-btn" onclick="openBankAmountEdit('${key}')">Ubah saldo</button>`;
             if ((BANK_ACCOUNTS.find(a => a.key === key) || {}).pocket) return `<div class="bank-card-actions">${edit}</div>`;
-            return `<div class="bank-card-actions">${edit}<button type="button" class="bank-copy-btn" onclick="copyBankAccount('${key}')">Salin rekening</button></div>`;
+            const gaji = key === (SALARY_FROM || 'mandiri') && salaryEnabled() && edit ? `<button type="button" class="bank-copy-btn is-gaji" onclick="openGajian()">Gajian</button>` : '';
+            return `<div class="bank-card-actions">${gaji}${edit}<button type="button" class="bank-copy-btn" onclick="copyBankAccount('${key}')">Salin rekening</button></div>`;
         }
 
         // ---------- Pockets: Tunai Pound and Dana Darurat ----------
         // Pound cash is kept at its rupiah value so spendings paid in cash cut it like any account;
         // the rate (rupiah per 1 LE) comes from the last exchange and is only used to show pounds.
-        const DEFAULT_POUND_RATE = 333; // 1 juta = ±3.000 LE
+        var DEFAULT_POUND_RATE = 333; // 1 juta = ±3.000 LE (var: cards can render before this runs)
         function poundRate() {
             const r = Number((bankAccountDetails.tunai || {}).rate);
-            return r > 0 ? r : DEFAULT_POUND_RATE;
+            return r > 0 ? r : (DEFAULT_POUND_RATE || 333);
         }
         function formatPound(idr) {
             return 'LE ' + Math.round((Number(idr) || 0) / poundRate()).toLocaleString('id-ID');
@@ -10360,10 +10368,10 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             }
             return 7000000;
         }
-        const EMERGENCY_STEPS = [1, 3, 6];
+        var EMERGENCY_STEPS = [1, 3, 6];
         function emergencyProgress(val) {
             const month = emergencyMonthlyNeed();
-            const steps = EMERGENCY_STEPS.map((n, i) => ({ step: i + 1, months: n, target: n * month }));
+            const steps = (EMERGENCY_STEPS || [1, 3, 6]).map((n, i) => ({ step: i + 1, months: n, target: n * month }));
             const at = steps.find(s => val < s.target);
             return { month, steps, at, done: !at };
         }
@@ -10374,7 +10382,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             if (acc.pocket === 'reserve') {
                 const p = emergencyProgress(val);
                 if (p.done) {
-                    line = `Target ${EMERGENCY_STEPS[EMERGENCY_STEPS.length - 1]} bulan tercapai`;
+                    line = `Target ${p.steps[p.steps.length - 1].months} bulan tercapai`;
                     bar = 100;
                 } else {
                     line = `Tahap ${p.at.step} dari ${p.steps.length} · ${p.at.months} bulan aman`;
@@ -10393,7 +10401,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                             <img class="bank-logo-img" src="${acc.logo}" alt="${acc.name}" loading="lazy">
                             <span class="bank-tag-primary">${acc.tag}</span>
                         </div>
-                        <span class="bank-item-pct">${acc.pocket === 'reserve' ? bar + '%' : (val > 0 && pct === 0 ? '&lt;1' : pct) + '%'}</span>
+                        ${bankGroupChip(acc.key)}<span class="bank-item-pct">${acc.pocket === 'reserve' ? bar + '%' : (val > 0 && pct === 0 ? '&lt;1' : pct) + '%'}</span>
                     </div>
                     <div class="bank-account-num">${escapeHTML(line)}</div>
                     <div class="bank-balance-amount">${formatIDR(val)}</div>
@@ -10401,6 +10409,81 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                     <div class="bank-progress-bar"><div class="bank-progress-fill" style="width:${bar}%;"></div></div>
                     <div class="bank-card-actions">${actions}</div>
                 </div>`;
+        }
+
+        // ---------- Business vs personal money (DAR only) ----------
+        // Business accounts receive client payments and pay business costs; everything else is
+        // personal. Personal money comes from one fixed salary moved Mandiri -> Jago each month.
+        // var, not const: bank cards can render before this line runs.
+        var BUSINESS_ACCOUNTS = ['mandiri', 'mayar'];
+        var SALARY_FROM = 'mandiri', SALARY_TO = 'jago';
+        function salaryEnabled() {
+            return !window.DAR_WS && Boolean(SALARY_FROM) && isBankKey(SALARY_FROM) && isBankKey(SALARY_TO);
+        }
+        function accountGroup(key) {
+            if (window.DAR_WS) return '';
+            return (BUSINESS_ACCOUNTS || ['mandiri', 'mayar']).includes(key) ? 'bisnis' : 'pribadi';
+        }
+        function bankGroupChip(key) {
+            const g = accountGroup(key);
+            return g ? `<span class="bank-group-chip is-${g}">${g === 'bisnis' ? 'Bisnis' : 'Pribadi'}</span>` : '';
+        }
+        // Salary paid near the end of a month is for the next one.
+        function salaryMonth() {
+            const now = new Date();
+            const cur = currentMonthKey(now);
+            return now.getDate() >= 25 ? nextMonthKey(cur) : cur;
+        }
+        // The salary = that month's routine plan items (rumah, istri, anak, tukar pound, ...).
+        function salaryNeed(month) {
+            const items = planItemsOf(month).filter(p => p.recurring);
+            return items.length ? items.reduce((s, p) => s + (Number(p.planned) || 0), 0) : emergencyMonthlyNeed();
+        }
+        function salaryPaid(month) {
+            return Number(((bankAccountDetails.gaji || {})[month])) || 0;
+        }
+        function addSalaryPaid(month, amount) {
+            const gaji = { ...(bankAccountDetails.gaji || {}) };
+            gaji[month] = Math.max(0, (Number(gaji[month]) || 0) + Math.round(amount));
+            bankAccountDetails.gaji = gaji;
+            saveLocalBankBalances();
+        }
+        function renderBankGroupTotals() {
+            const el = document.getElementById('bankGroupTotals');
+            if (!el) return;
+            if (window.DAR_WS) { el.hidden = true; return; }
+            const sum = g => BANK_ACCOUNTS.filter(a => accountGroup(a.key) === g).reduce((s, a) => s + (Number(bankBalances[a.key]) || 0), 0);
+            const month = salaryMonth();
+            const need = salaryNeed(month), paid = salaryPaid(month);
+            const label = monthLabelOf(month).split(' ')[0];
+            const done = paid >= need;
+            el.hidden = false;
+            el.innerHTML = `
+                <div class="bgt-item"><span class="bank-group-chip is-bisnis">Bisnis</span><b>${formatIDR(sum('bisnis'))}</b><small>Mandiri, Mayar</small></div>
+                <div class="bgt-item"><span class="bank-group-chip is-pribadi">Pribadi</span><b>${formatIDR(sum('pribadi'))}</b><small>Jago, tunai, e-wallet, darurat</small></div>
+                ${salaryEnabled() ? `<div class="bgt-item bgt-gaji${done ? ' is-done' : ''}"><span class="bgt-gaji-label">Gaji ${escapeHTML(label)}</span><b>${formatIDR(paid)} <small>/ ${formatIDR(need)}</small></b>
+                    <div class="bank-progress-bar"><div class="bank-progress-fill" style="width:${need ? Math.min(100, Math.round(paid / need * 100)) : 0}%"></div></div>
+                    ${done ? '<small>Lunas, aman sebulan</small>' : document.documentElement.classList.contains('is-limited') ? '' : `<button type="button" class="bank-copy-btn is-gaji" onclick="openGajian()">Gajian ${formatIDR(need - paid)}</button>`}</div>` : ''}`;
+        }
+        function openGajian() {
+            if (!salaryEnabled()) return;
+            const month = salaryMonth();
+            const need = salaryNeed(month), paid = salaryPaid(month);
+            const from = Number(bankBalances[SALARY_FROM]) || 0;
+            const left = Math.max(0, need - paid);
+            openAmountDialog({
+                title: `Gajian ${monthLabelOf(month)}`,
+                label: `Pindah dari ${bankNameOf(SALARY_FROM)} ke ${bankNameOf(SALARY_TO)}`,
+                value: Math.min(left || need, Math.max(0, from)) || left,
+                currency: 'IDR',
+                hint: `Gaji sebulan ${formatIDR(need)} (pos rutin rencana)${paid ? `, sudah dibayar ${formatIDR(paid)}` : ''}. Saldo ${bankNameOf(SALARY_FROM)} ${formatIDR(from)}. Kalau belum cukup, bayar sebagian dulu.`,
+                onSave: amount => {
+                    if (!(amount > 0)) return;
+                    addSalaryPaid(month, amount);
+                    moveBankBalance(SALARY_FROM, SALARY_TO, amount);
+                    showToast(`GAJIAN ${formatIDR(amount).toUpperCase()} MASUK ${bankNameOf(SALARY_TO).toUpperCase()}`);
+                }
+            });
         }
 
         // Money moved between own accounts (Mandiri -> pound cash / emergency fund): not income or
