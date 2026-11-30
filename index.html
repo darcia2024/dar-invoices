@@ -8254,12 +8254,13 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             try { localStorage.setItem(LAST_EXPENSE_BANK_KEY, isBankKey(key) ? key : ''); } catch (e) {}
         }
 
+        // selected null = nothing chosen yet: the list starts on "Pilih rekening…" so it must be picked.
         function bankOptionsHTML(selected) {
             // A limited login never sees balances, so its list shows bank names only.
             const showSaldo = !(window.DAR_WS && DAR_WS.user && DAR_WS.user.limited);
-            return BANK_ACCOUNTS.map(acc =>
+            return (selected === null ? '<option value="__pick" disabled selected>Pilih rekening…</option>' : '') + BANK_ACCOUNTS.map(acc =>
                 `<option value="${acc.key}"${acc.key === selected ? ' selected' : ''}>${escapeHTML(acc.name)}${showSaldo ? ` · saldo ${formatIDR(Number(bankBalances[acc.key]) || 0)}` : ''}</option>`
-            ).join('') + `<option value=""${selected === '' ? ' selected' : ''}>Tunai (saldo bank tidak berubah)</option>`;
+            ).join('') + `<option value=""${selected === '' ? ' selected' : ''}>${isBankKey('tunai') ? 'Di luar rekening' : 'Tunai'} (saldo tidak berubah)</option>`;
         }
 
         // The account a new entry starts on: the one used last, else the first one.
@@ -8848,6 +8849,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 if (!r.ok) throw new Error(d.error || 'gagal');
                 aiCreditInfo = d;
                 renderOpenRouterCard();
+                checkOpenRouterTopUp(d);
                 const usd = n => '$' + (n < 10 ? n.toFixed(2) : n.toFixed(1));
                 const parts = [];
                 if (typeof d.remaining === 'number') {
@@ -8890,6 +8892,84 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                         <a class="bank-copy-btn" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">Top up</a>
                     </div>
                 </div>`;
+        }
+        // Top-up detection: the account's total purchased credit only goes up when credit is bought.
+        // The last total seen is kept with the account details (saved to the server), so a rise
+        // means a top-up the user hasn't recorded yet: ask which account paid and log the spending.
+        function openRouterSeen() {
+            return Number((bankAccountDetails.openrouter || {}).seenCredits) || 0;
+        }
+        function setOpenRouterSeen(total) {
+            bankAccountDetails.openrouter = { ...(bankAccountDetails.openrouter || {}), seenCredits: Math.round(total * 100) / 100 };
+            saveLocalBankBalances();
+            persistBillingState();
+        }
+        let orTopUpTries = 0;
+        function checkOpenRouterTopUp(d) {
+            if (window.DAR_WS || !d || typeof d.totalCredits !== 'number') return;
+            // Wait for the saved state, else an old local value could look like a new top-up.
+            if (!billingStateReady) { if (orTopUpTries++ < 10) setTimeout(() => checkOpenRouterTopUp(d), 3000); return; }
+            const seen = openRouterSeen();
+            if (!seen) { setOpenRouterSeen(d.totalCredits); return; }
+            const added = Math.round((d.totalCredits - seen) * 100) / 100;
+            if (added >= 0.5) openOpenRouterTopUp(added, d.totalCredits);
+            else if (d.totalCredits < seen) setOpenRouterSeen(d.totalCredits);
+        }
+        function openOpenRouterTopUp(usd, total) {
+            let dialog = document.getElementById('orTopUpDialog');
+            if (!dialog) {
+                dialog = document.createElement('dialog');
+                dialog.id = 'orTopUpDialog';
+                dialog.className = 'invoice-manager-dialog quick-amount-dialog';
+                dialog.setAttribute('aria-labelledby', 'orTopUpTitle');
+                document.body.appendChild(dialog);
+            }
+            const month = currentMonthKey();
+            const pos = planItemsOf(month).find(p => /openrouter|kredit ai|\bai\b/i.test(p.name));
+            const guess = Math.round(usd * USD_IDR / 1000) * 1000;
+            dialog.innerHTML = `
+                <div class="manager-heading"><h2 id="orTopUpTitle">Top up OpenRouter terdeteksi</h2><button type="button" aria-label="Nanti" onclick="document.getElementById('orTopUpDialog').close()">×</button></div>
+                <div class="manager-content">
+                    <form onsubmit="saveOpenRouterTopUp(event, ${usd}, ${total})">
+                        <p class="quick-amount-hint" style="margin-top:0">Kredit OpenRouter nambah <b>$${usd.toFixed(2)}</b>. Catat sebagai pengeluaran biar ketahuan duitnya dari mana.</p>
+                        <label class="quick-amount-field"><span>Rupiah yang kepotong</span>
+                            <span class="quick-amount-input"><span>Rp</span><input type="text" id="orTopUpAmount" class="search-input" inputmode="numeric" autocomplete="off" value="${guess.toLocaleString('id-ID')}" oninput="onQuickAmountInput(this)"></span>
+                        </label>
+                        <p class="quick-amount-hint">Perkiraan pakai kurs Rp ${USD_IDR.toLocaleString('id-ID')}/$. Ganti sesuai mutasi rekening, biasanya ada biaya kartu.</p>
+                        <label class="scan-bank-field">Bayar pakai rekening mana?
+                            <select id="orTopUpBank" required>${bankOptionsHTML(null)}</select>
+                        </label>
+                        ${pos ? `<p class="quick-amount-hint">Masuk ke pos rencana <b>${escapeHTML(pos.name)}</b>.</p>` : ''}
+                        <div class="pack-dialog-actions">
+                            <button type="button" class="bank-copy-btn" onclick="skipOpenRouterTopUp(${total})">Bukan dari gue</button>
+                            <span style="flex:1"></span>
+                            <button type="submit" class="create-invoice-btn">Catat pengeluaran</button>
+                        </div>
+                    </form>
+                </div>`;
+            dialog.dataset.pos = pos ? pos.id : '';
+            if (!dialog.open) dialog.showModal();
+        }
+        function saveOpenRouterTopUp(event, usd, total) {
+            event.preventDefault();
+            const dialog = document.getElementById('orTopUpDialog');
+            const bankSel = document.getElementById('orTopUpBank');
+            if (bankSel.value === '__pick') { showToast('PILIH DULU BAYAR PAKAI REKENING MANA'); bankSel.focus(); return; }
+            const amount = parseQuickAmount(document.getElementById('orTopUpAmount').value, 'IDR');
+            if (!(amount > 0)) { showToast('ISI DULU RUPIAHNYA'); return; }
+            const date = localDateKey();
+            const bankKey = isBankKey(bankSel.value) ? bankSel.value : '';
+            if (bankKey) rememberExpenseBank(bankKey);
+            const log = addExpenseLog({ date, amount, posId: dialog.dataset.pos || '', note: `Top up OpenRouter $${usd.toFixed(2)}`, source: 'manual', bankKey, planMonth: date.slice(0, 7) });
+            afterBankCut([log]);
+            saveLocalBillingState(); renderPlanUI();
+            setOpenRouterSeen(total);
+            dialog.close();
+            showToast(`TOP UP OPENROUTER ${formatIDR(amount).toUpperCase()} TERCATAT${bankKey ? ' DARI ' + bankNameOf(bankKey).toUpperCase() : ''}`);
+        }
+        function skipOpenRouterTopUp(total) {
+            setOpenRouterSeen(total);
+            document.getElementById('orTopUpDialog').close();
         }
         function renderOpenRouterCard() {
             const card = document.getElementById('orCreditCard');
@@ -9037,11 +9117,14 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
         }
 
         // Account a proposed spending is paid from: picked on the card, else what the assistant
-        // understood ("pake GoPay"), else the account used last time.
+        // understood ("pake GoPay"). null = not said yet: the card asks and won't run until picked.
         function aiActionBank(action) {
             const a = action.args || {};
             if (typeof action.bank === 'string') return isBankKey(action.bank) ? action.bank : '';
-            return isBankKey(a.bank) ? a.bank : defaultEntryBank();
+            return isBankKey(a.bank) ? a.bank : null;
+        }
+        function aiActionNeedsBank(action) {
+            return (action.name === 'catat_pengeluaran' || action.name === 'catat_pemasukan') && !action.status && aiActionBank(action) === null;
         }
 
         function setAiActionBank(msgIndex, actionIndex, key) {
@@ -9086,7 +9169,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 if (amount <= 0) throw new Error('Nominal tidak valid');
                 const recent = Object.values(expenseLogs).flat().find(l => l.date === date && l.amount === amount && Date.now() - (l.createdAt || 0) < 30 * 60000);
                 if (recent && !confirm(`${formatIDR(amount)} tanggal ${formatShortDate(date)} baru aja dicatat${recent.note ? ' (' + recent.note + ')' : ''}. Catat lagi?`)) throw new Error('Sudah tercatat, tidak dicatat dua kali');
-                const bankKey = aiActionBank(action);
+                const bankKey = aiActionBank(action) || '';
                 action.bank = bankKey;
                 rememberExpenseBank(bankKey);
                 const log = addExpenseLog({ date, amount, posId: planItemsOf(date.slice(0, 7)).some(p => p.id === a.pos_id) ? a.pos_id : '', note: String(a.note || '').slice(0, 120), source: a.sumber === 'scan' ? 'scan' : 'manual', bankKey, planMonth: date.slice(0, 7) });
@@ -9104,7 +9187,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 const allIn = [...Object.values(incomeLogs).flat(), ...(typeof exchangeState === 'object' ? exchangeState.incomes : [])];
                 const recentIn = allIn.find(x => x.date === date && x.amount === amount && Date.now() - (x.createdAt || 0) < 30 * 60000);
                 if (recentIn && !confirm(`Pemasukan ${formatIDR(amount)} tanggal ${formatShortDate(date)} baru aja dicatat. Catat lagi?`)) throw new Error('Sudah tercatat, tidak dicatat dua kali');
-                const bankKey = aiActionBank(action);
+                const bankKey = aiActionBank(action) || '';
                 action.bank = bankKey;
                 if (bankKey) rememberExpenseBank(bankKey);
                 const invBefore = a.invoice_id ? { id: a.invoice_id, status: paymentStatuses[a.invoice_id] || 'UNPAID', dp: dpAmounts[a.invoice_id] || 0 } : null;
@@ -9163,6 +9246,12 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             const msg = aiState[aiState.mode][msgIndex];
             const action = msg && msg.actions && msg.actions[actionIndex];
             if (!action || action.status) return;
+            if (confirmIt && aiActionNeedsBank(action)) {
+                showToast(action.name === 'catat_pemasukan' ? 'PILIH DULU MASUK KE REKENING MANA' : 'PILIH DULU BAYAR PAKAI REKENING MANA');
+                const sel = document.querySelector(`[data-ai-bank="${msgIndex}-${actionIndex}"]`);
+                if (sel) { sel.classList.add('is-need'); sel.focus(); }
+                return;
+            }
             if (!confirmIt) {
                 action.status = 'batal';
             } else {
@@ -9258,8 +9347,10 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
         function handleAllAiActions(msgIndex) {
             const msg = aiState[aiState.mode][msgIndex];
             if (!msg || !msg.actions) return;
+            const waiting = msg.actions.filter(aiActionNeedsBank).length;
+            if (waiting) showToast(`${waiting} CATATAN NUNGGU DIPILIH REKENINGNYA`);
             msg.actions.forEach(action => {
-                if (action.status) return;
+                if (action.status || aiActionNeedsBank(action)) return;
                 try {
                     action.result = runAiAction(action);
                     action.status = 'ok';
@@ -9437,7 +9528,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                             : a.status === 'gagal' ? `<span class="ai-act-state is-err">Gagal: ${escapeHTML(a.result || '')}</span>`
                             : `<span class="ai-act-btns"><button type="button" class="is-yes" onclick="handleAiAction(${i}, ${j}, true)">Jalankan</button><button type="button" onclick="handleAiAction(${i}, ${j}, false)">Batal</button></span>`;
                         const bankPick = (a.name === 'catat_pengeluaran' || a.name === 'catat_pemasukan') && !a.status
-                            ? `<label class="ai-act-bank">${a.name === 'catat_pemasukan' ? 'Ke' : 'Dari'} <select onchange="setAiActionBank(${i}, ${j}, this.value)">${bankOptionsHTML(aiActionBank(a))}</select></label>`
+                            ? `<label class="ai-act-bank${aiActionNeedsBank(a) ? ' is-ask' : ''}">${a.name === 'catat_pemasukan' ? 'Masuk ke' : 'Bayar dari'} <select data-ai-bank="${i}-${j}" onchange="setAiActionBank(${i}, ${j}, this.value); this.closest('.ai-act-bank').classList.remove('is-ask'); this.classList.remove('is-need')">${bankOptionsHTML(aiActionBank(a))}</select></label>`
                             : '';
                         return `<div class="ai-action"><div><b>${escapeHTML(d.title)}</b><span>${escapeHTML(d.detail)}</span></div>${bankPick}${state}</div>`;
                     }).join('');
