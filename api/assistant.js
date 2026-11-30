@@ -73,6 +73,24 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "pindah_saldo",
+      description: "Propose moving money between the user's own accounts in DATA.rekening (e.g. \"tukar 2jt ke pound\" = mandiri -> tunai, \"sisihin 500rb ke dana darurat\" = mandiri -> darurat, \"pindahin 1jt dari Mandiri ke Jago\"). Not income and not a spending: only the two balances change.",
+      parameters: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "key from DATA.rekening the money leaves (mandiri if the user did not say)" },
+          to: { type: "string", description: "key from DATA.rekening the money goes into" },
+          amount: { type: "integer", description: "Whole rupiah" },
+          pound: { type: "number", description: "Egyptian pounds received when to is tunai and the user said how many, otherwise 0" },
+        },
+        required: ["from", "to", "amount", "pound"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "tandai_rencana",
       description: "Propose marking a plan item (pos rencana pengeluaran) done or not done.",
       parameters: {
@@ -145,7 +163,8 @@ const TOOLS = [
 ];
 
 const DAR_INTRO = `You are the assistant inside "DAR Invoices", the private finance dashboard of Daru Fahmaa Muliawan (an Indonesian freelancer / small agency owner — web, design, travel documents — who lives in Egypt with his wife and young child; amounts are in Indonesian rupiah unless stated).
-Reply in casual Indonesian the way he writes ("bro", "gue/lo" is fine), short and concrete.`;
+Reply in casual Indonesian the way he writes ("bro", "gue/lo" is fine), short and concrete.
+Two entries in DATA.rekening are not bank accounts: "tunai" is Egyptian-pound cash in hand, kept at its rupiah value (DATA.kurs_pound = rupiah per 1 LE), and "darurat" is the emergency fund, which is not spending money. A spending stated in pounds ("beli sayur 150 pound") is that many pounds times kurs_pound in rupiah, paid from bank tunai; if no other plan item fits, put it on the plan item for exchanging pounds ("Tukar pound"), which is the monthly cash budget. Exchanging rupiah for pounds or setting money aside for emergencies is pindah_saldo, not a spending. DATA.dana_darurat shows the emergency fund's progress toward 1, 3 and 6 months of fixed needs.`;
 
 function workspaceIntro(ws) {
   return `You are the assistant inside the private finance dashboard of "${ws.name}" (${ws.business || "an Indonesian freelancer or small business"}; amounts are in Indonesian rupiah unless stated). Refer to the user as "kamu", not by name, and assume nothing about them beyond the data.

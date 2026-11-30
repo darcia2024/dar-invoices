@@ -2944,6 +2944,8 @@ body.ai-open .ai-fab { display: none; }
     .or-wordmark img { height: 10px; }
 }
 .or-card .or-idr { font-size: 12px; color: #7a7567; margin: -2px 0 10px; }
+.pocket-card .pocket-note { font-size: 12px; color: #7a7567; margin: -2px 0 8px; }
+.pocket-reserve .bank-progress-fill { background: #2e7343; }
 .or-card.is-low .bank-balance-amount, .or-card.is-low .bank-item-pct { color: #b42318; }
 .or-card a.bank-copy-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .ai-usage-dialog { max-width: 560px; width: calc(100vw - 32px); }

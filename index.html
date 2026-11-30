@@ -9013,6 +9013,10 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 const key = isBankKey(a.bank) ? a.bank : '';
                 return { title: 'Ubah saldo', detail: `${bankNameOf(key) || a.bank}: ${formatIDR(Number(bankBalances[key]) || 0)} → ${formatIDR(Math.round(Number(a.amount)) || 0)}` };
             }
+            if (action.name === 'pindah_saldo') {
+                const amt = Math.round(Number(a.amount)) || 0;
+                return { title: a.to === 'tunai' ? 'Tukar ke pound' : 'Pindah saldo', detail: `${formatIDR(amt)} · ${bankNameOf(a.from) || a.from} → ${bankNameOf(a.to) || a.to}${a.to === 'tunai' ? ' · ' + (Number(a.pound) > 0 ? 'LE ' + Number(a.pound).toLocaleString('id-ID') : '≈ ' + formatPound(amt)) : ''}` };
+            }
             if (action.name === 'catat_pemasukan') {
                 const bank = bankNameOf(aiActionBank(action));
                 const inv = a.invoice_id ? invoiceItems.find(i => i.id === a.invoice_id) : null;
@@ -9065,6 +9069,16 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 setBankBalance(key, amount);
                 action.undo = { type: 'saldo', key, before, cuts, adds, updatedAt };
                 return `Saldo ${bankNameOf(key)} ${formatIDR(before)} → ${formatIDR(amount)}`;
+            }
+            if (action.name === 'pindah_saldo') {
+                const amount = Math.round(Number(a.amount)) || 0;
+                if (!isBankKey(a.from) || !isBankKey(a.to) || a.from === a.to) throw new Error('Rekening tidak dikenal');
+                if (amount <= 0) throw new Error('Nominal tidak valid');
+                const rate = poundRate();
+                if (a.to === 'tunai' && Number(a.pound) > 0) setPoundRate(amount / Number(a.pound));
+                moveBankBalance(a.from, a.to, amount);
+                action.undo = { type: 'move', from: a.from, to: a.to, amount, rate };
+                return `${formatIDR(amount)} dari ${bankNameOf(a.from)} ke ${bankNameOf(a.to)}`;
             }
             if (action.name === 'catat_pengeluaran') {
                 const amount = Math.round(Number(a.amount)) || 0;
@@ -9175,7 +9189,10 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             if (!confirm(`Batalkan "${d.title}"?\n${d.detail}`)) return;
             const findPlan = id => Object.keys(expensePlans).map(m => planItemsOf(m).find(p => p.id === id)).find(Boolean);
             let gone = false;
-            if (u.type === 'saldo') {
+            if (u.type === 'move') {
+                moveBankBalance(u.to, u.from, u.amount);
+                if (u.to === 'tunai' && u.rate) setPoundRate(u.rate);
+            } else if (u.type === 'saldo') {
                 // Keep whatever moved the balance after the change (a spending recorded since).
                 const since = (Number(bankBalances[u.key]) || 0) - (Number(action.args && action.args.amount) || 0);
                 setBankBalance(u.key, u.before + since);
@@ -9478,6 +9495,8 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 bulan_rencana_aktif: month,
                 saldo_bank: { total: cash, per_akun: Object.fromEntries(BANK_ACCOUNTS.map(a => [a.name, Number(bankBalances[a.key]) || 0])), diperbarui: bankBalancesUpdatedAt || null },
                 rekening: BANK_ACCOUNTS.map(a => ({ key: a.key, nama: a.bankName })),
+                kurs_pound: isBankKey('tunai') ? poundRate() : undefined,
+                dana_darurat: isBankKey('darurat') ? (() => { const v = Number(bankBalances.darurat) || 0, p = emergencyProgress(v); return { saldo: v, kebutuhan_wajib_sebulan: p.month, target: p.steps.map(s => ({ tahap: s.step, bulan: s.months, nominal: s.target })), tahap_sekarang: p.done ? 'selesai' : p.at.step }; })() : undefined,
                 penukaran_valas: typeof exchangeAssistantContext === 'function' ? exchangeAssistantContext() : undefined,
                 rencana_bulan_aktif: planOf(month),
                 catatan_pengeluaran_bulan_aktif: logList(month),
@@ -10101,12 +10120,16 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             { key: 'line', name: 'LINE Bank', bankName: 'LINE Bank', logo: '/bank-logos/linebank.png', tag: 'Bank digital' },
             { key: 'gopay', name: 'GoPay', bankName: 'GoPay', logo: '/bank-logos/gopay.svg', tag: 'E-wallet', wallet: true },
             { key: 'dana', name: 'DANA', bankName: 'DANA', logo: '/bank-logos/dana.svg', tag: 'E-wallet', wallet: true },
-            { key: 'mayar', name: 'Mayar', bankName: 'Mayar Wallet', logo: '/bank-logos/mayar.png', tag: 'Wallet bisnis', wallet: true }
+            { key: 'mayar', name: 'Mayar', bankName: 'Mayar Wallet', logo: '/bank-logos/mayar.png', tag: 'Wallet bisnis', wallet: true },
+            // Not bank accounts: Egyptian pounds in hand (kept at rupiah value) and the emergency
+            // fund. No account number; their buttons move money in from the main account instead.
+            { key: 'tunai', name: 'Tunai Pound', bankName: 'Uang tunai (Pound Mesir)', logo: '/bank-logos/tunai.svg', tag: 'Uang tunai', wallet: true, pocket: 'cash' },
+            { key: 'darurat', name: 'Dana Darurat', bankName: 'Dana darurat', logo: '/bank-logos/darurat.svg', tag: 'Tabungan', wallet: true, pocket: 'reserve' }
         ];
         const BANK_ACCOUNTS = (() => {
             const wanted = window.DAR_WS && Array.isArray(window.DAR_WS.banks) && window.DAR_WS.banks.length
                 ? window.DAR_WS.banks
-                : ['mandiri', 'jago', 'blu', 'line', 'gopay', 'dana', 'mayar'];
+                : ['mandiri', 'jago', 'blu', 'line', 'gopay', 'dana', 'mayar', 'tunai', 'darurat'];
             return wanted.map(key => ALL_BANK_ACCOUNTS.find(acc => acc.key === key)).filter(Boolean);
         })();
 
@@ -10198,6 +10221,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             grid.innerHTML = BANK_ACCOUNTS.map(acc => {
                 const val = Number(bankBalances[acc.key]) || 0;
                 const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                if (acc.pocket) return pocketCardHTML(acc, val, pct);
                 const { number } = accountDetail(acc.key);
                 return `
                 <div class="bank-item-card">
@@ -10221,7 +10245,128 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
         // The buttons under a bank card, here and in Aset: change just this balance, copy the account.
         function bankCardActions(key) {
             const edit = document.documentElement.classList.contains('is-limited') ? '' : `<button type="button" class="bank-copy-btn" onclick="openBankAmountEdit('${key}')">Ubah saldo</button>`;
+            if ((BANK_ACCOUNTS.find(a => a.key === key) || {}).pocket) return `<div class="bank-card-actions">${edit}</div>`;
             return `<div class="bank-card-actions">${edit}<button type="button" class="bank-copy-btn" onclick="copyBankAccount('${key}')">Salin rekening</button></div>`;
+        }
+
+        // ---------- Pockets: Tunai Pound and Dana Darurat ----------
+        // Pound cash is kept at its rupiah value so spendings paid in cash cut it like any account;
+        // the rate (rupiah per 1 LE) comes from the last exchange and is only used to show pounds.
+        const DEFAULT_POUND_RATE = 333; // 1 juta = ±3.000 LE
+        function poundRate() {
+            const r = Number((bankAccountDetails.tunai || {}).rate);
+            return r > 0 ? r : DEFAULT_POUND_RATE;
+        }
+        function formatPound(idr) {
+            return 'LE ' + Math.round((Number(idr) || 0) / poundRate()).toLocaleString('id-ID');
+        }
+        // One month of fixed needs: the routine items of next month's plan (or this month's).
+        function emergencyMonthlyNeed() {
+            const cur = currentMonthKey();
+            for (const m of [nextMonthKey(cur), cur]) {
+                const items = planItemsOf(m).filter(p => p.recurring);
+                if (items.length) return items.reduce((s, p) => s + (Number(p.planned) || 0), 0);
+            }
+            return 7000000;
+        }
+        const EMERGENCY_STEPS = [1, 3, 6];
+        function emergencyProgress(val) {
+            const month = emergencyMonthlyNeed();
+            const steps = EMERGENCY_STEPS.map((n, i) => ({ step: i + 1, months: n, target: n * month }));
+            const at = steps.find(s => val < s.target);
+            return { month, steps, at, done: !at };
+        }
+        function pocketCardHTML(acc, val, pct) {
+            let line, extra = '', bar = pct, actions;
+            const limited = document.documentElement.classList.contains('is-limited');
+            const edit = limited ? '' : `<button type="button" class="bank-copy-btn" onclick="openBankAmountEdit('${acc.key}')">Ubah saldo</button>`;
+            if (acc.pocket === 'reserve') {
+                const p = emergencyProgress(val);
+                if (p.done) {
+                    line = `Target ${EMERGENCY_STEPS[EMERGENCY_STEPS.length - 1]} bulan tercapai`;
+                    bar = 100;
+                } else {
+                    line = `Tahap ${p.at.step} dari ${p.steps.length} · ${p.at.months} bulan aman`;
+                    bar = Math.min(100, Math.round((val / p.at.target) * 100));
+                    extra = `<div class="pocket-note">Kurang ${formatIDR(p.at.target - val)} lagi ke ${formatIDR(p.at.target)}</div>`;
+                }
+                actions = limited ? '' : `<button type="button" class="bank-copy-btn" onclick="openPocketMove('darurat')">Sisihkan dari Mandiri</button>${edit}`;
+            } else {
+                line = `≈ ${formatPound(val)} · kurs Rp ${Math.round(poundRate()).toLocaleString('id-ID')}/LE`;
+                actions = limited ? '' : `<button type="button" class="bank-copy-btn" onclick="openPocketMove('tunai')">Tukar dari Mandiri</button>${edit}`;
+            }
+            return `
+                <div class="bank-item-card pocket-card pocket-${acc.pocket}">
+                    <div class="bank-item-top">
+                        <div class="bank-item-brand">
+                            <img class="bank-logo-img" src="${acc.logo}" alt="${acc.name}" loading="lazy">
+                            <span class="bank-tag-primary">${acc.tag}</span>
+                        </div>
+                        <span class="bank-item-pct">${acc.pocket === 'reserve' ? bar + '%' : (val > 0 && pct === 0 ? '&lt;1' : pct) + '%'}</span>
+                    </div>
+                    <div class="bank-account-num">${escapeHTML(line)}</div>
+                    <div class="bank-balance-amount">${formatIDR(val)}</div>
+                    ${extra}
+                    <div class="bank-progress-bar"><div class="bank-progress-fill" style="width:${bar}%;"></div></div>
+                    <div class="bank-card-actions">${actions}</div>
+                </div>`;
+        }
+
+        // Money moved between own accounts (Mandiri -> pound cash / emergency fund): not income or
+        // spending, so only the two balances change.
+        function moveBankBalance(from, to, amount) {
+            amount = Math.round(Number(amount) || 0);
+            if (!isBankKey(from) || !isBankKey(to) || from === to || amount <= 0) return false;
+            bankBalances[from] = (Number(bankBalances[from]) || 0) - amount;
+            bankBalances[to] = (Number(bankBalances[to]) || 0) + amount;
+            saveLocalBankBalances();
+            saveLocalBillingState();
+            renderBankBalancesUI();
+            persistBillingState();
+            return true;
+        }
+        function setPoundRate(rate) {
+            rate = Math.round(Number(rate) * 100) / 100;
+            if (!(rate > 0)) return;
+            bankAccountDetails.tunai = { ...(bankAccountDetails.tunai || {}), rate };
+            saveLocalBankBalances();
+            renderBankBalancesUI();
+            persistBillingState();
+        }
+        function openPocketMove(key) {
+            const to = BANK_ACCOUNTS.find(a => a.key === key);
+            const from = 'mandiri';
+            if (!to || !isBankKey(from)) return;
+            const fromBal = Number(bankBalances[from]) || 0;
+            const cash = key === 'tunai';
+            openAmountDialog({
+                title: cash ? 'Tukar pound dari Mandiri' : 'Sisihkan ke Dana Darurat',
+                label: cash ? 'Rupiah yang ditukar' : 'Jumlah yang disisihkan',
+                value: cash ? 2000000 : 0,
+                currency: 'IDR',
+                hint: `Saldo Mandiri ${formatIDR(fromBal)} berkurang, ${to.name} bertambah. Ini pindah uang sendiri, bukan pengeluaran.`,
+                onSave: idr => {
+                    if (!(idr > 0)) return;
+                    if (!cash) {
+                        moveBankBalance(from, key, idr);
+                        showToast(`${formatIDR(idr).toUpperCase()} MASUK DANA DARURAT`);
+                        return;
+                    }
+                    // Ask how many pounds came back, which also keeps the rate current.
+                    setTimeout(() => openAmountDialog({
+                        title: 'Dapat berapa pound?',
+                        label: 'Pound yang diterima',
+                        value: Math.round(idr / poundRate()),
+                        currency: 'LE',
+                        hint: 'Dipakai buat kurs. Kosongkan kalau sama dengan perkiraan.',
+                        onSave: le => {
+                            if (le > 0) setPoundRate(idr / le);
+                            moveBankBalance(from, key, idr);
+                            showToast(`TUKAR ${formatIDR(idr).toUpperCase()} → ${formatPound(idr).toUpperCase()}`);
+                        }
+                    }), 50);
+                }
+            });
         }
 
         // ---------- Ubah jumlah: one card's amount, without opening all of Update saldo ----------
@@ -10360,12 +10505,12 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                         <label>Saldo
                             <input type="text" inputmode="numeric" data-field="balance" class="search-input" placeholder="0" value="${(Number(bankBalances[acc.key]) || 0).toLocaleString('id-ID')}">
                         </label>
-                        <label>${acc.wallet ? 'No. HP' : 'No. rekening'}
+                        ${acc.pocket ? '' : `<label>${acc.wallet ? 'No. HP' : 'No. rekening'}
                             <input type="text" inputmode="numeric" data-field="number" class="search-input" placeholder="${acc.wallet ? '08xx…' : 'Isi no. rekening'}" value="${escapeHTML(number)}">
                         </label>
                         <label>Atas nama
                             <input type="text" data-field="holder" class="search-input" value="${escapeHTML(holder)}">
-                        </label>
+                        </label>`}
                     </fieldset>`;
                 }).join('') + `
                     <label class="bank-template-field">Template salin rekening
@@ -10501,6 +10646,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                 const cleanBalance = field('balance').replace(/[^0-9]/g, '');
                 bankBalances[key] = cleanBalance ? parseInt(cleanBalance, 10) : 0;
                 bankAccountDetails[key] = {
+                    ...(bankAccountDetails[key] || {}),
                     number: field('number').trim(),
                     holder: field('holder').trim() || DEFAULT_ACCOUNT_HOLDER
                 };
