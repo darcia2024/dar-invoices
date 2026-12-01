@@ -192,17 +192,63 @@ const NOVEMBER_2026_PLAN = [
 
 // One-time corrections applied to the saved cloud state (each id runs once,
 // so later manual changes in the dashboard are kept).
+// A spending recorded on the user's behalf, the same way the dashboard's "Catat" does it: the
+// entry goes into the daily log, counts toward a matching plan item, and is taken off the chosen
+// account unless that balance was updated after the spending date.
+function recordSpending({ id, date, amount, note, merchant, bankKey, posMatch }) {
+  return (state) => {
+    const month = date.slice(0, 7);
+    const allLogs = state.expenseLogs && typeof state.expenseLogs === "object" && !Array.isArray(state.expenseLogs) ? state.expenseLogs : {};
+    const monthLogs = Array.isArray(allLogs[month]) ? allLogs[month] : [];
+    if (monthLogs.some((l) => l && l.id === id)) return state;
+    const plans = state.expensePlans && typeof state.expensePlans === "object" && !Array.isArray(state.expensePlans) ? state.expensePlans : {};
+    const monthPlan = Array.isArray(plans[month]) ? plans[month] : [];
+    const pos = posMatch ? monthPlan.find((p) => p && posMatch.test(String(p.name || ""))) : null;
+    const balances = state.bankBalances && typeof state.bankBalances === "object" ? state.bankBalances : null;
+    const updatedAt = typeof state.bankBalancesUpdatedAt === "string" ? state.bankBalancesUpdatedAt : "";
+    const cut = balances && !(updatedAt && date < updatedAt) ? amount : 0;
+    const log = {
+      id, date, amount, posId: pos ? pos.id : "", note, merchant, source: "manual",
+      bankKey, bankCut: cut, by: "", createdAt: Date.now(),
+    };
+    const next = { ...state, expenseLogs: { ...allLogs, [month]: monthLogs.concat(log) } };
+    if (cut) next.bankBalances = { ...balances, [bankKey]: (Number(balances[bankKey]) || 0) - amount };
+    if (pos) {
+      next.expensePlans = {
+        ...plans,
+        [month]: monthPlan.map((p) => {
+          if (p !== pos) return p;
+          const actual = (Number(p.actual) || 0) + amount;
+          return { ...p, actual, done: p.done || (Number(p.planned) > 0 && actual >= Number(p.planned)), updatedAt: Date.now() };
+        }),
+      };
+    }
+    return next;
+  };
+}
+
 const STATUS_MIGRATIONS = [
   { id: "2026-11-08-hamasah-lunas", statuses: { hamasahinternational: "PAID" } },
   { id: "2026-11-08-rencana-november", expensePlans: { "2026-11": NOVEMBER_2026_PLAN } },
   // Talkhisan Hamasah repriced to Rp200.000 per modul × 6 = Rp1.200.000 (no operating cost).
   { id: "2026-11-08-talkhisan-200rb", netProfits: { "talkhisan-hamasah": 1200000 } },
+  // 1 Des 2026: langganan Claude turun dari Max ke Pro, Rp420.000 dibayar dari Mandiri.
+  {
+    id: "2026-12-01-claude-pro",
+    apply: recordSpending({
+      id: "log-2026-12-01-claude-pro", date: "2026-12-01", amount: 420000,
+      note: "Langganan Claude Pro (turun dari Max)", merchant: "Anthropic", bankKey: "mandiri",
+      posMatch: /claude|langganan\s*ai|ai\s*pro|langganan/i,
+    }),
+  },
 ];
 
 function applyMigrations(state) {
   const applied = Array.isArray(state.appliedMigrations) ? state.appliedMigrations : [];
   const pending = STATUS_MIGRATIONS.filter((m) => !applied.includes(m.id));
   if (pending.length === 0) return { state, changed: false };
+  // Function migrations run first, each on the result of the one before.
+  state = pending.filter((m) => typeof m.apply === "function").reduce((acc, m) => m.apply(acc), state);
   const paymentStatuses = { ...(state.paymentStatuses || {}) };
   const netProfits = { ...(state.netProfits || {}) };
   const currentPlans = state.expensePlans && typeof state.expensePlans === "object" && !Array.isArray(state.expensePlans) ? state.expensePlans : {};
