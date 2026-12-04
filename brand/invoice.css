@@ -96,6 +96,15 @@ button { font: inherit; cursor: pointer; }
 .layover { padding: 9px 0 9px 76px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-style: italic; }
 .trip-note { margin-top: 8px; text-align: right; color: var(--muted); font-size: 11px; }
 .inv-meta.inv-pax { margin-top: 0; }
+
+/* How it works: numbered steps, when on the right */
+.inv-steps { margin-top: 30px; }
+.inv-steps ol { list-style: none; counter-reset: step; }
+.inv-steps li { counter-increment: step; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.inv-steps li::before { content: counter(step); font-weight: 700; font-variant-numeric: tabular-nums; }
+.inv-steps b { display: block; font-weight: 600; }
+.inv-steps p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.inv-steps .when { color: var(--muted); font-size: 12px; text-align: right; }
 .inv-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 16px 0 14px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--text); }
 .inv-total span { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; }
 .inv-total strong { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
@@ -187,6 +196,8 @@ button { font: inherit; cursor: pointer; }
     .leg-route .dur { min-width: 56px; }
     .leg-flight { grid-column: 2; text-align: left; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
     .layover { padding-left: 58px; }
+    .inv-steps li { grid-template-columns: 18px minmax(0, 1fr); gap: 2px 10px; }
+    .inv-steps .when { grid-column: 2; text-align: left; }
     .inv-items .qty { padding-left: 8px; padding-right: 8px; }
     .inv-sign { grid-template-columns: 1fr; gap: 16px; }
     .inv-sign .sig { justify-self: end; }
