@@ -4782,6 +4782,60 @@ body[data-view="offer"] #packSection {
                     <span>Buka Invoice Dreammecca (Desember)</span>
                 </a>
             </div>
+
+            <!-- Fauzan - VOA 2 Pax Card -->
+            <div class="invoice-card" id="card-fauzan" data-id="fauzan" data-month="2026-12" data-amount="6789500" data-client="fauzan voa visa on arrival 2 pax usd 185 370 dollar 6789500 6.789.500 #inv/fz/2026/12/001 desember 2026">
+                <div>
+                    <div class="card-top">
+                        <div class="client-title">Fauzan (VOA 2 Pax)</div>
+                        <div class="status-badge-group">
+                            <span class="payment-status-pill status-unpaid" onclick="togglePaymentStatus('fauzan')">
+                                🔴 BELUM LUNAS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="ref-code">
+                        <span>REF: #INV/FZ/2026/12/001 &bull; VOA 2 Pax</span>
+                        <span class="month-tag">Desember 2026</span>
+                    </div>
+
+                    <div class="project-desc">
+                        Visa on Arrival 2 pax × USD 185, kurs Rp 18.350 per dolar. Total: Rp 6.789.500.
+                    </div>
+
+                    <div class="slug-box">
+                        <span class="slug-url">invoicesus.vercel.app/dar/fauzan</span>
+                        <div class="btn-row-flex">
+                            <button class="slug-copy-btn" onclick="copySlug('https://invoicesus.vercel.app/dar/fauzan')">Salin Link</button>
+                            <button class="slug-copy-btn" style="background:#ffffff; color:#000000;" onclick="copyWaScriptFauzan()">Salin Script WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Financial Net Profit Breakdown Box -->
+                    <div class="financial-breakdown-box">
+                        <div class="fin-row">
+                            <span class="fin-label">TOTAL INVOICE:</span>
+                            <span class="fin-val">Rp 6.789.500</span>
+                        </div>
+                        <div class="fin-row">
+                            <span class="fin-label">BIAYA OPERASIONAL:</span>
+                            <span class="fin-val" id="costValFauzan">Rp 0</span>
+                        </div>
+                        <div class="fin-row net-profit-row">
+                            <span class="fin-label">KEUNTUNGAN BERSIH:</span>
+                            <div class="net-profit-flex">
+                                <span class="net-profit-val" id="profitValFauzan">Rp 6.789.500</span>
+                                <button class="edit-profit-btn" onclick="openProfitModal('fauzan')">Edit profit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/dar/fauzan" class="action-btn">
+                    <span>Buka Invoice Fauzan</span>
+                </a>
+            </div>
             <!--/dar-only-->
         </div>
 
@@ -5350,7 +5404,8 @@ body[data-view="offer"] #packSection {
             bedul: "UNPAID",
             raudatul: "UNPAID",
             prima: "UNPAID",
-            "umrahme-dreammecca-desember": "UNPAID"
+            "umrahme-dreammecca-desember": "UNPAID",
+            fauzan: "UNPAID"
         }/*/dar-only*/;
 
         function getStoredNumber(key, fallback) {
@@ -5818,7 +5873,8 @@ body[data-view="offer"] #packSection {
             { id: "ahmad", name: "Ahmad (UGC Video Marketing + Poster)", month: "2026-11", monthLabel: "November 2026", gross: 300000 },
             { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 },
             { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 },
-            { id: "umrahme-dreammecca-desember", name: "Dreammecca - Umrahme (Batch Desember - 39 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 1365000 }
+            { id: "umrahme-dreammecca-desember", name: "Dreammecca - Umrahme (Batch Desember - 39 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 1365000 },
+            { id: "fauzan", name: "Fauzan (VOA 2 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 6789500 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -12248,6 +12304,34 @@ Wassalamu'alaikum Wr. Wb.`;
 
             navigator.clipboard.writeText(waScript).then(() => {
                 showToast("SCRIPT PESAN WA DREAMMECCA DESEMBER BERHASIL DISALIN!");
+            }).catch(() => {
+                showToast("GAGAL MENYALIN SCRIPT");
+            });
+        }
+
+        function copyWaScriptFauzan() {
+            const waScript = `Assalamu'alaikum, Kak Fauzan 🙏
+
+Berikut invoice untuk Visa on Arrival (VOA):
+
+📋 Rincian:
+• VOA 2 pax × USD 185 = USD 370
+• Kurs: Rp 18.350 per USD
+
+💰 Total: Rp 6.789.500 (Enam Juta Tujuh Ratus Delapan Puluh Sembilan Ribu Lima Ratus Rupiah)
+
+🔗 Link Invoice: https://invoicesus.vercel.app/dar/fauzan
+🔑 Kode PIN Akses: 0001
+
+💳 Bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
+• Mandiri: 1550010616962
+• Jago: 100598361895
+• GoPay: 081311506025
+
+Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏`;
+
+            navigator.clipboard.writeText(waScript).then(() => {
+                showToast("SCRIPT PESAN WA FAUZAN BERHASIL DISALIN!");
             }).catch(() => {
                 showToast("GAGAL MENYALIN SCRIPT");
             });
