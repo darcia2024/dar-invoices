@@ -3,6 +3,9 @@ let deletedInvoiceIds = [];
 // Built-in invoices that were permanently deleted. They stay in deletedInvoiceIds so every
 // existing "is hidden" check keeps working, but they no longer appear in the trash.
 let purgedInvoiceIds = [];
+// Invoices sent by temantiket.app (api/temantiket-invoices.js). Read only here: their amounts and
+// payments are changed in Temantiket, so the two sites can never disagree.
+let temantiketInvoices = [];
 let invoiceSyncMessage = '';
 let invoiceMetadataPending = false;
 
@@ -16,14 +19,78 @@ function escapeInvoiceText(value) {
 }
 
 function saveInvoiceMetadata() {
-    localStorage.setItem('dar-invoice-metadata', JSON.stringify({customInvoices, deletedInvoiceIds, purgedInvoiceIds, pending:invoiceMetadataPending}));
+    localStorage.setItem('dar-invoice-metadata', JSON.stringify({customInvoices, temantiketInvoices, deletedInvoiceIds, purgedInvoiceIds, pending:invoiceMetadataPending}));
 }
 
 function applyInvoiceMetadata(state) {
     if (!invoiceMetadataPending && Array.isArray(state.customInvoices)) customInvoices = state.customInvoices;
     if (!invoiceMetadataPending && Array.isArray(state.deletedInvoiceIds)) deletedInvoiceIds = state.deletedInvoiceIds;
     if (!invoiceMetadataPending && Array.isArray(state.purgedInvoiceIds)) purgedInvoiceIds = state.purgedInvoiceIds;
+    if (Array.isArray(state.temantiketInvoices)) temantiketInvoices = state.temantiketInvoices;
     syncCustomInvoices();
+    syncTemantiketInvoices();
+}
+
+function isTemantiketInvoice(id) {
+    return temantiketInvoices.some(item => item.id === id);
+}
+
+function syncTemantiketInvoices() {
+    for (let index = invoiceItems.length - 1; index >= 0; index--) {
+        if (invoiceItems[index].temantiket && !isTemantiketInvoice(invoiceItems[index].id)) {
+            document.getElementById('card-' + invoiceItems[index].id)?.remove();
+            invoiceItems.splice(index, 1);
+        }
+    }
+    temantiketInvoices.forEach(source => {
+        const month = source.date.slice(0, 7);
+        const item = {...source, month, monthLabel: monthLabelOf(month), temantiket:true};
+        const index = invoiceItems.findIndex(candidate => candidate.id === item.id);
+        const old = document.getElementById('card-' + item.id);
+        const changed = index < 0 || JSON.stringify(invoiceItems[index]) !== JSON.stringify(item);
+        if (index < 0) invoiceItems.push(item);
+        else invoiceItems[index] = item;
+        if (changed || !old) createTemantiketCard(item, old);
+    });
+    applyTemantiketPayments();
+}
+
+// Payment status, the month each payment arrived and (when Temantiket sends it) the profit.
+// Runs again after every load, because the saved dashboard data may hold older values.
+function applyTemantiketPayments() {
+    temantiketInvoices.forEach(item => {
+        paymentStatuses[item.id] = item.paid >= item.gross ? 'PAID' : item.paid > 0 ? 'DP' : 'UNPAID';
+        dpAmounts[item.id] = item.paid;
+        if (item.payments.length) paymentLog[item.id] = item.payments.map(payment => ({...payment}));
+        else delete paymentLog[item.id];
+        // Without a profit from Temantiket it stays 0 until it is typed in with "Edit profit".
+        if (typeof item.profit === 'number') netProfits[item.id] = item.profit;
+        else if (!(item.id in netProfits)) netProfits[item.id] = 0;
+    });
+}
+
+function createTemantiketCard(item, old) {
+    const card = createCustomInvoiceCard(item);
+    card.dataset.source = 'temantiket';
+    const tag = document.createElement('span');
+    tag.className = 'source-tag';
+    tag.textContent = 'Temantiket';
+    card.querySelector('.ref-code').append(tag);
+    const open = document.createElement('a');
+    open.className = 'action-btn';
+    open.textContent = 'Buka invoice';
+    open.href = item.url;
+    open.target = '_blank';
+    open.rel = 'noopener';
+    if (item.url) card.querySelector('.action-btn').replaceWith(open);
+    else card.querySelector('.action-btn').remove();
+    if (typeof item.profit === 'number') card.querySelector('.edit-profit-btn').remove();
+    else card.querySelector('.edit-profit-btn').textContent = 'Isi profit';
+    if (old) {
+        card.style.display = old.style.display;
+        card.classList.toggle('is-open', old.classList.contains('is-open'));
+        old.replaceWith(card);
+    }
 }
 
 function syncCustomInvoices() {
@@ -60,6 +127,7 @@ function createCustomInvoiceCard(item) {
     card.querySelector('.edit-profit-btn').onclick = () => openProfitModal(item.id);
     card.querySelector('.action-btn').onclick = () => openGeneratedInvoice(item.id);
     document.getElementById('invoiceGrid').appendChild(card);
+    return card;
 }
 
 function refreshInvoiceControls() {

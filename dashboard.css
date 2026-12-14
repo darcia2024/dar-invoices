@@ -457,6 +457,10 @@ body[data-view="report"] .invoice-grid, body[data-view="report"] .filter-subrow 
 .status-dot { width: 5px; height: 5px; box-shadow: none; }
 .dp-status-action { background: transparent; border: 1px solid #d5cebe; color: #605442; border-radius: 6px; font-size: 9px; letter-spacing: 0; padding: 5px 7px; }
 .dp-status-action:hover { background: #eee5d2; color: #403b30; }
+/* Invoices sent by temantiket.app: payments are recorded there, so no DP / lunas buttons here. */
+.invoice-card[data-source="temantiket"] :is(.dp-status-action, .mark-pelunasan-btn) { display: none !important; }
+.invoice-card[data-source="temantiket"] .payment-status-pill { cursor: default; }
+.source-tag { background: #e3eefc; color: #0b3f8a; border-radius: 4px; padding: 3px 7px; font-size: 11px; font-weight: 600; }
 .ref-code { color: #666256; font-size: 9px; flex-wrap: wrap; gap: 6px; letter-spacing: 0; font-weight: 400; }
 .month-tag { background: #efece1; color: #5c594f; border: 0; border-radius: 4px; font-size: 9px; }
 .project-desc { color: #555247; font-size: 11px; line-height: 1.7; margin-bottom: 14px; }

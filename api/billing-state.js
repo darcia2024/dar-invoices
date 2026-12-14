@@ -2,6 +2,7 @@ const { sessionUser, redisCommand, requestWorkspace } = require("./_session");
 const { applySeed, pendingBackups } = require("./_seeds");
 const { getWorkspace } = require("./_workspaces");
 const { limitedUser, limitedView, mergeLimited } = require("./_limited");
+const { temantiketInvoices } = require("./_temantiket");
 // Penawaran DAR (menu Penawaran, offers.js): isi awal dipindah dari tracker lama, dipakai sampai daftar pertama kali disimpan.
 const DEFAULT_OFFERS = require("./_offers-seed.json");
 const OFFER_DOCS = require("./_offers-docs.js");
@@ -320,6 +321,14 @@ function mergeState(state, ws = null) {
   };
 }
 
+// What the dashboard gets: the saved state, plus (DAR only) the invoices sent by temantiket.app.
+// Those live under their own key, so mergeState() drops them from whatever the dashboard saves.
+async function withFeed(state, ws) {
+  if (ws) return state;
+  const invoices = await temantiketInvoices();
+  return invoices ? { ...state, temantiketInvoices: invoices } : state;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -357,7 +366,7 @@ module.exports = async function handler(req, res) {
         if (changed || imported) {
           const merged = mergeState(imported || migrated);
           await redisCommand(["SET", key, JSON.stringify(merged)]);
-          return res.status(200).json(merged);
+          return res.status(200).json(await withFeed(merged, ws));
         }
       }
       // One-time changes per account (api/_seeds.js), e.g. removing Ziaud's sample data.
@@ -374,7 +383,7 @@ module.exports = async function handler(req, res) {
           return res.status(200).json(merged);
         }
       }
-      return res.status(200).json(mergeState(parsed, ws));
+      return res.status(200).json(await withFeed(mergeState(parsed, ws), ws));
     }
 
     if (req.method === "PUT" || req.method === "POST") {
@@ -383,7 +392,7 @@ module.exports = async function handler(req, res) {
       const previous = saved ? JSON.parse(saved) : {};
       const state = mergeState({ ...previous, ...incoming }, ws);
       await redisCommand(["SET", key, JSON.stringify(state)]);
-      return res.status(200).json(state);
+      return res.status(200).json(await withFeed(state, ws));
     }
 
     res.setHeader("Allow", "GET, PUT, POST");

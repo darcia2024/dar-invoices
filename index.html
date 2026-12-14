@@ -5944,6 +5944,8 @@ body[data-view="offer"] #packSection {
                 saveLocalBankBalances();
                 renderBankBalancesUI();
             }
+            // The saved data above may hold older values for the invoices that come from Temantiket.
+            applyTemantiketPayments();
             if (state.exchange && typeof applyExchangeState === 'function') applyExchangeState(state.exchange);
             if (Array.isArray(state.offers) && typeof applyOffersState === 'function') applyOffersState(state.offers);
         }
@@ -6129,6 +6131,10 @@ body[data-view="offer"] #packSection {
         }
 
         function setPaymentStatus(id, status, dpValue) {
+            if (isTemantiketInvoice(id)) {
+                showToast('STATUS INVOICE INI IKUT TEMANTIKET. CATAT PEMBAYARANNYA DI SANA.');
+                return;
+            }
             const item = invoiceItems.find(i => i.id === id);
             const paidBefore = item ? paidAmountOf(item) : 0;
             paymentStatuses[id] = status;
@@ -6395,6 +6401,11 @@ body[data-view="offer"] #packSection {
 
                 if (profitEl) profitEl.innerText = formatIDR(profitVal);
                 if (costEl) costEl.innerText = formatIDR(costVal < 0 ? 0 : costVal);
+                // Temantiket did not send a profit and none was typed in yet.
+                if (item.temantiket && item.profit === undefined && !profitVal) {
+                    if (profitEl) profitEl.innerText = 'Belum diisi';
+                    if (costEl) costEl.innerText = '-';
+                }
             });
         }
 
@@ -8389,7 +8400,8 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             const key = isBankKey(bankKey) ? bankKey : '';
             let invoiceNote = '';
             const inv = invoiceId ? invoiceItems.find(i => i.id === invoiceId && !deletedInvoiceIds.includes(i.id)) : null;
-            if (inv) {
+            if (inv && isTemantiketInvoice(inv.id)) invoiceNote = `status invoice ${inv.name} ikut catatan di Temantiket`;
+            else if (inv) {
                 const paidNow = Math.min(inv.gross, paidAmountOf(inv) + amount);
                 if (paidNow >= inv.gross) { setPaymentStatus(inv.id, 'PAID'); invoiceNote = `invoice ${inv.name} jadi Lunas`; }
                 else { setPaymentStatus(inv.id, 'DP', paidNow); invoiceNote = `invoice ${inv.name} jadi DP ${formatIDR(paidNow)} (sisa ${formatIDR(inv.gross - paidNow)})`; }
@@ -9287,6 +9299,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             if (action.name === 'ubah_status_invoice') {
                 const inv = invoiceItems.find(i => i.id === a.invoice_id);
                 if (!inv) throw new Error('Invoice tidak ditemukan');
+                if (isTemantiketInvoice(inv.id)) throw new Error('Status invoice ini diatur dari Temantiket');
                 const status = ['PAID', 'DP', 'UNPAID'].includes(a.status) ? a.status : null;
                 if (!status) throw new Error('Status tidak valid');
                 action.undo = { type: 'invoice', id: inv.id, status: paymentStatuses[inv.id] || 'UNPAID', dp: dpAmounts[inv.id] || 0 };

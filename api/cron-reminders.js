@@ -5,6 +5,7 @@
 const { redisCommand } = require("./_session");
 const { listSubscriptions, sendToAccount } = require("./_push");
 const { WORKSPACES } = require("./_workspaces");
+const { temantiketInvoices, withTemantiket } = require("./_temantiket");
 
 function stateKey(ws) {
   return ws ? `dar-invoices:ws:${ws}:billing-state` : "dar-invoices:billing-state";
@@ -303,7 +304,7 @@ module.exports = async function handler(req, res) {
         if (firstWeekly) {
           const owner = ws ? WORKSPACES[ws].owner || WORKSPACES[ws].name : null;
           const isOwner = (sub) => !ws || sub.userId === "owner" || (!sub.userId && sub.user === owner);
-          report.push({ ws: ws || "dar", weekly: today, ...(await sendToAccount(ws, weeklyMessage(state, ws, today), isOwner)) });
+          report.push({ ws: ws || "dar", weekly: today, ...(await sendToAccount(ws, weeklyMessage(ws ? state : withTemantiket(state, await temantiketInvoices()), ws, today), isOwner)) });
         }
       }
       // DAR only, on the 1st: the monthly salary reminder.
