@@ -8962,6 +8962,55 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                     </div>
                 </div>`;
         }
+        // Mayar Wallet synced from Mayar's API (/dar only, needs MAYAR_API_KEY): the card balance
+        // follows Mayar's total (siap cair + pending), checked at most every 5 minutes.
+        var mayarInfo = null; // var: bank cards can render before this line runs
+        var mayarSyncAt = 0;
+        var mayarSyncTries = 0;
+        async function loadMayarBalance(force) {
+            if (window.DAR_WS || !BANK_ACCOUNTS.some(a => a.key === 'mayar')) return;
+            if (!force && Date.now() - mayarSyncAt < 300000) return;
+            mayarSyncAt = Date.now();
+            try {
+                const r = await fetch('/api/mayar-balance', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                const d = await r.json();
+                mayarInfo = r.ok ? d : { error: d.error || 'Gagal sinkron Mayar', needsKey: !!d.needsKey };
+            } catch (e) {
+                mayarInfo = { error: 'Gagal sinkron Mayar' };
+            }
+            applyMayarBalance(force);
+        }
+        function applyMayarBalance(force) {
+            const d = mayarInfo;
+            // Wait for the saved state, else the synced number could be overwritten by it.
+            if (d && typeof d.total === 'number' && !billingStateReady) {
+                if (mayarSyncTries++ < 10) setTimeout(() => applyMayarBalance(force), 3000);
+                return;
+            }
+            if (d && typeof d.total === 'number') {
+                d.at = new Date().toISOString();
+                if (Math.round(Number(bankBalances.mayar) || 0) !== d.total) {
+                    const before = Number(bankBalances.mayar) || 0;
+                    setBankBalance('mayar', d.total); // re-renders the cards
+                    showToast(`SALDO MAYAR DISINKRON: ${formatIDR(d.total).toUpperCase()} (${d.total >= before ? '+' : '−'}${formatIDR(Math.abs(d.total - before))})`);
+                    return;
+                }
+                if (force) showToast('SALDO MAYAR SUDAH SAMA');
+            } else if (force && d) showToast(d.error.toUpperCase());
+            const note = document.getElementById('mayarSyncNote');
+            if (note) note.outerHTML = mayarSyncNote();
+        }
+        function mayarSyncNote() {
+            const d = mayarInfo;
+            const btn = `<button type="button" class="mayar-sync-btn" onclick="loadMayarBalance(true)">Sinkron</button>`;
+            let text;
+            if (!d) text = 'Ngecek saldo Mayar…';
+            else if (typeof d.total === 'number') text = `Siap cair ${formatIDR(d.active || 0)} · pending ${formatIDR(d.pending || 0)}`;
+            else if (d.needsKey) text = 'Sinkron otomatis: pasang MAYAR_API_KEY';
+            else text = d.error;
+            return `<div class="mayar-sync-note" id="mayarSyncNote"><span>${escapeHTML(text)}</span>${btn}</div>`;
+        }
+
         // Top-up detection: the account's total purchased credit only goes up when credit is bought.
         // The last total seen is kept with the account details (saved to the server), so a rise
         // means a top-up the user hasn't recorded yet: ask which account paid and log the spending.
@@ -10402,11 +10451,13 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                     <div class="bank-account-num${number ? '' : ' is-empty'}">${number ? escapeHTML(number) : (acc.wallet ? 'No. HP belum diisi' : 'No. rekening belum diisi')}</div>
                     <div class="bank-balance-amount">${formatIDR(val)}</div>
                     ${typeof exchangeBankNote === 'function' ? exchangeBankNote(acc.key) : ''}
+                    ${acc.key === 'mayar' && typeof mayarSyncNote === 'function' ? mayarSyncNote() : ''}
                     <div class="bank-progress-bar"><div class="bank-progress-fill" style="width:${pct}%;"></div></div>
                     ${bankCardActions(acc.key)}
                 </div>`;
             }).join('') + (cash ? cash.html : '') + (typeof openRouterCardHTML === 'function' ? openRouterCardHTML() : '');
             if (typeof loadAiCredit === 'function' && !aiCreditInfo) loadAiCredit(false);
+            if (typeof loadMayarBalance === 'function') loadMayarBalance(false);
         }
 
         // The buttons under a bank card, here and in Aset: change just this balance, copy the account.
