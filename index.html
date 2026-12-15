@@ -5603,7 +5603,7 @@ body[data-view="offer"] #packSection {
                     bankKey: typeof x.bankKey === 'string' ? x.bankKey.slice(0, 40) : '',
                     bankAdd: Math.max(0, Math.round(Number(x.bankAdd)) || 0),
                     invoiceId: typeof x.invoiceId === 'string' ? x.invoiceId.slice(0, 80) : '',
-                    source: x.source === 'scan' ? 'scan' : 'manual',
+                    source: x.source === 'scan' || x.source === 'mayar' ? x.source : 'manual',
                     by: String(x.by || '').slice(0, 40),
                     createdAt: Number(x.createdAt) || Date.now()
                 }));
@@ -8596,7 +8596,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                     return `
                     <button type="button" class="log-row is-income" onclick="deleteIncomeLog('${escapeHTML(x.id)}')" title="Klik untuk hapus">
                         <span class="log-row-main">
-                            <span class="log-row-title">${escapeHTML(x.note || 'Pemasukan')}${x.source === 'scan' ? ' <em class="log-scan-tag">scan</em>' : ''}</span>
+                            <span class="log-row-title">${escapeHTML(x.note || 'Pemasukan')}${x.source === 'scan' ? ' <em class="log-scan-tag">scan</em>' : x.source === 'mayar' ? ' <em class="log-scan-tag">otomatis</em>' : ''}</span>
                             <span class="log-row-pos">${escapeHTML(formatShortDate(x.date))}${isBankKey(x.bankKey) ? ' · ke ' + escapeHTML(bankNameOf(x.bankKey)) : ' · tunai'}${inv ? ' · invoice ' + escapeHTML(inv.name) : ''}</span>
                         </span>
                         <span class="log-row-amount">+${formatIDR(x.amount)}</span>
@@ -8989,6 +8989,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             }
             if (d && typeof d.total === 'number') {
                 d.at = new Date().toISOString();
+                syncMayarIncome();
                 if (Math.round(Number(bankBalances.mayar) || 0) !== d.total) {
                     const before = Number(bankBalances.mayar) || 0;
                     setBankBalance('mayar', d.total); // re-renders the cards
@@ -8999,6 +9000,62 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             } else if (force && d) showToast(d.error.toUpperCase());
             const note = document.getElementById('mayarSyncNote');
             if (note) note.outerHTML = mayarSyncNote();
+        }
+        // Every payment received on Mayar becomes an income record in its own month (net of
+        // Mayar's fee, which is what lands in the wallet). bankAdd stays 0: the Mayar card already
+        // follows Mayar's own balance. Records use id inc-mayar-<transactionId>, so nothing is
+        // logged twice; the cursor is kept with the account details (saved to the server).
+        var MAYAR_INCOME_START = '2026-12-01'; // first month logged automatically
+        var mayarIncomeBusy = false;
+        async function syncMayarIncome() {
+            if (mayarIncomeBusy || window.DAR_WS) return;
+            mayarIncomeBusy = true;
+            try {
+                const det = bankAccountDetails.mayar || {};
+                const start = new Date(MAYAR_INCOME_START + 'T00:00:00').getTime();
+                // Only settled payments (their fee is known by then). A payment can settle days
+                // after newer ones, so look back 14 days from the last one seen.
+                const since = Math.max(start, (Number(det.incomeSeenAt) || 0) - 14 * 864e5);
+                const r = await fetch('/api/mayar-balance?tx=1&since=' + since, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                const d = await r.json();
+                if (!r.ok || !Array.isArray(d.rows)) return;
+                const have = new Set(Object.values(incomeLogs).flat().map(x => x.id));
+                let added = 0, sum = 0, latest = Number(det.incomeSeenAt) || 0;
+                d.rows.slice().sort((a, b) => a.at - b.at).forEach(t => {
+                    if (t.status !== 'settled') return;
+                    latest = Math.max(latest, t.at);
+                    if (t.at < start) return;
+                    const id = 'inc-mayar-' + t.id;
+                    if (have.has(id)) return;
+                    have.add(id);
+                    const net = Math.max(0, t.credit - (t.fee || 0));
+                    if (!net) return;
+                    const date = localDateKey(new Date(t.at));
+                    const who = t.customer ? t.customer.split(/\s+/).slice(0, 3).join(' ') : '';
+                    const what = t.item && t.item !== 'Penagihan' ? t.item : 'Pembayaran';
+                    const feeNote = t.fee ? ` (${formatIDR(t.credit)} − fee ${formatIDR(t.fee)})` : '';
+                    const x = {
+                        id, date, amount: net,
+                        note: `Mayar: ${what}${who ? ' · ' + who : ''}${t.method ? ' · ' + t.method : ''}${feeNote}`.slice(0, 120),
+                        bankKey: 'mayar', bankAdd: 0, invoiceId: '', source: 'mayar', by: 'Mayar', createdAt: t.at
+                    };
+                    const month = date.slice(0, 7);
+                    incomeLogs[month] = (incomeLogs[month] || []).concat(x);
+                    added++; sum += net;
+                });
+                if (latest > (Number(det.incomeSeenAt) || 0)) bankAccountDetails.mayar = { ...det, incomeSeenAt: latest };
+                if (added || latest !== (Number(det.incomeSeenAt) || 0)) {
+                    saveLocalBillingState();
+                    saveLocalBankBalances();
+                    renderExpenseLogUI();
+                    persistBillingState();
+                }
+                if (added) showToast(`${added} PEMASUKAN MAYAR DICATAT (+${formatIDR(sum).toUpperCase()})`);
+            } catch (e) {
+                // Try again at the next balance check.
+            } finally {
+                mayarIncomeBusy = false;
+            }
         }
         function mayarSyncNote() {
             const d = mayarInfo;
