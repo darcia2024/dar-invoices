@@ -18,6 +18,48 @@ module.exports = async function handler(req, res) {
   const key = process.env.MAYAR_API_KEY;
   if (!key) return res.status(503).json({ error: "MAYAR_API_KEY belum diatur.", needsKey: true });
 
+  // ?tx=1&since=<epoch ms>: money received since then (newest first, up to 200 rows), so the
+  // dashboard can log each payment as income in its month.
+  if (req.query && req.query.tx) {
+    const since = Number(req.query.since) || Date.now() - 31 * 864e5;
+    const rows = [];
+    let after = null;
+    try {
+      for (let page = 0; page < 4; page++) {
+        const q = new URLSearchParams({ limit: "50", startAt: String(since), endAt: new Date().toISOString() });
+        if (after) q.set("startingAfter", after);
+        const r = await fetch(`https://api.mayar.id/hl/v2/transactions?${q}`, {
+          headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) return res.status(502).json({ error: r.status === 401 || r.status === 403 ? "API key Mayar ditolak." : "Gagal ambil transaksi Mayar." });
+        (Array.isArray(body.data) ? body.data : []).forEach((t) => {
+          const credit = num(t.credit ?? t.amount) || 0;
+          if (credit <= 0 || typeof t.createdAt !== "number") return;
+          const fee = (Array.isArray(t.fee) ? t.fee : []).reduce((s, f) => s + (num(f.debit) || 0), 0);
+          rows.push({
+            id: String(t.transactionId || t.paymentLinkTransactionId || t.id),
+            at: t.createdAt,
+            credit,
+            fee,
+            status: t.status || "",
+            type: t.balanceHistoryType || "",
+            method: t.paymentMethod || "",
+            item: (t.paymentLink && t.paymentLink.name) || "",
+            customer: (t.customer && t.customer.name) || "",
+          });
+        });
+        if (!body.hasMore || !body.nextStartingAfter) break;
+        after = String(body.nextStartingAfter);
+      }
+      return res.status(200).json({ since, rows });
+    } catch (error) {
+      console.error("mayar-transactions failed:", error);
+      return res.status(502).json({ error: "Gagal menghubungi Mayar." });
+    }
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
