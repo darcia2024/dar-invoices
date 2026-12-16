@@ -9079,6 +9079,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             saveLocalBankBalances();
             persistBillingState();
         }
+        var OPENROUTER_TOPUP_IDR = 210000;
         let orTopUpTries = 0;
         function checkOpenRouterTopUp(d) {
             if (window.DAR_WS || !d || typeof d.totalCredits !== 'number') return;
@@ -9101,7 +9102,8 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             }
             const month = currentMonthKey();
             const pos = planItemsOf(month).find(p => /openrouter|kredit ai|\bai\b/i.test(p.name));
-            const guess = Math.round(usd * USD_IDR / 1000) * 1000;
+            // Each top-up takes Rp 210.000 from the bank (card fees included); only the bank is picked.
+            const guess = OPENROUTER_TOPUP_IDR;
             dialog.innerHTML = `
                 <div class="manager-heading"><h2 id="orTopUpTitle">Top up OpenRouter terdeteksi</h2><button type="button" aria-label="Nanti" onclick="document.getElementById('orTopUpDialog').close()">×</button></div>
                 <div class="manager-content">
@@ -9110,7 +9112,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                         <label class="quick-amount-field"><span>Rupiah yang kepotong</span>
                             <span class="quick-amount-input"><span>Rp</span><input type="text" id="orTopUpAmount" class="search-input" inputmode="numeric" autocomplete="off" value="${guess.toLocaleString('id-ID')}" oninput="onQuickAmountInput(this)"></span>
                         </label>
-                        <p class="quick-amount-hint">Perkiraan pakai kurs Rp ${USD_IDR.toLocaleString('id-ID')}/$. Ganti sesuai mutasi rekening, biasanya ada biaya kartu.</p>
+                        <p class="quick-amount-hint">Tiap top up kepotong Rp ${OPENROUTER_TOPUP_IDR.toLocaleString('id-ID')}. Ganti kalau mutasi rekeningnya beda.</p>
                         <label class="scan-bank-field">Bayar pakai rekening mana?
                             <select id="orTopUpBank" required>${bankOptionsHTML(null)}</select>
                         </label>
