@@ -20,10 +20,25 @@ function fmtRp(num) {
   return 'Rp ' + Math.round(n).toLocaleString('id-ID');
 }
 
+// Times are shown in Cairo time (where the owner lives), Egypt's daylight saving included.
+const TZ = 'Africa/Cairo';
+const TZ_LABEL = 'Kairo';
+// "YYYY-MM-DDTHH:MM" for a datetime-local input, and the offset of that moment, both in Cairo.
+function cairoInputNow() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .format(new Date()).replace(' ', 'T');
+}
+function cairoOffset(ms) {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'longOffset' })
+    .formatToParts(new Date(ms)).find((p) => p.type === 'timeZoneName');
+  const off = name ? name.value.replace('GMT', '') : '';
+  return off || '+00:00';
+}
+
 function fmtDateTimeWib(ms) {
   if (!ms) return '-';
   return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -37,18 +52,18 @@ function fmtDateTimeWib(ms) {
 function fmtTimeOnlyWib(ms) {
   if (!ms) return '-';
   return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
-  }).format(new Date(Number(ms))).replace(/\./g, ':') + ' WIB';
+  }).format(new Date(Number(ms))).replace(/\./g, ':') + ' ' + TZ_LABEL;
 }
 
 function fmtDayDateWib(ms) {
   if (!ms) return '-';
   return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     weekday: 'long',
     day: '2-digit',
     month: 'short',
@@ -59,7 +74,7 @@ function fmtDayDateWib(ms) {
 function fmtDateCompactWib(ms) {
   if (!ms) return '-';
   return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -69,7 +84,7 @@ function fmtDateCompactWib(ms) {
 function fmtWeekdayWib(ms) {
   if (!ms) return '';
   return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     weekday: 'short',
   }).format(new Date(Number(ms)));
 }
@@ -200,15 +215,15 @@ function renderKpis(data) {
     `${data.summary.unpaidCount} belum bayar (${fmtRp(data.summary.unpaidPotential)})`;
 
   const syncStr = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: TZ,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
   }).format(new Date(data.fetchedAt));
   el('sync-meta').textContent = data.stale
-    ? `${data.environment.toUpperCase()} · Mayar lagi lambat, ini data terakhir (${syncStr} WIB) · coba Refresh sebentar lagi`
-    : `${data.environment.toUpperCase()} · Terakhir sinkron ${syncStr} WIB`;
+    ? `${data.environment.toUpperCase()} · Mayar lagi lambat, ini data terakhir (${syncStr} ${TZ_LABEL}) · coba Refresh sebentar lagi`
+    : `${data.environment.toUpperCase()} · Terakhir sinkron ${syncStr} ${TZ_LABEL}`;
   el('live-dot').classList.toggle('error', Boolean(data.stale));
 }
 
@@ -423,7 +438,7 @@ function renderTable() {
     const timeStr = fmtTimeOnlyWib(tx.createdAt);
     const dateStr = fmtDateCompactWib(tx.createdAt);
     const orderSub = tx.status === 'paid' && tx.orderCreatedAt && Math.abs(tx.createdAt - tx.orderCreatedAt) > 15000
-      ? `<div class="cell-order">Order ${escapeHtml(fmtTimeOnlyWib(tx.orderCreatedAt).replace(' WIB', ''))} · ${escapeHtml(relTime)}</div>`
+      ? `<div class="cell-order">Order ${escapeHtml(fmtTimeOnlyWib(tx.orderCreatedAt).replace(' ' + TZ_LABEL, ''))} · ${escapeHtml(relTime)}</div>`
       : `<div class="cell-order">${escapeHtml(relTime)}</div>`;
 
     return `
@@ -557,7 +572,7 @@ function exportCsv() {
     toast('Tidak ada data untuk diekspor.', 'info');
     return;
   }
-  const headers = ['Hari & Tanggal', 'Jam Transaksi (WIB)', 'Jam Order (WIB)', 'Durasi Bayar', 'Invoice', 'Email', 'Plan', 'Paket Tercatat', 'Metode', 'Status', 'Nominal', 'Fee', 'Net'];
+  const headers = ['Hari & Tanggal', 'Jam Transaksi (Kairo)', 'Jam Order (Kairo)', 'Durasi Bayar', 'Invoice', 'Email', 'Plan', 'Paket Tercatat', 'Metode', 'Status', 'Nominal', 'Fee', 'Net'];
   const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [
     headers.join(','),
@@ -653,7 +668,7 @@ function renderOpenRouter(data) {
 }
 
 function openOrModal() {
-  const nowLocal = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  const nowLocal = cairoInputNow();
   el('or-date').value = nowLocal;
   el('or-usd').value = '';
   el('or-idr').value = '';
@@ -883,7 +898,7 @@ el('or-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const dateRaw = el('or-date').value;
   const payload = {
-    date: dateRaw ? `${dateRaw}:00+07:00` : new Date().toISOString(),
+    date: dateRaw ? `${dateRaw}:00${cairoOffset(Date.parse(`${dateRaw}:00Z`))}` : new Date().toISOString(),
     usd: Number(el('or-usd').value || 0),
     idr: Number(el('or-idr').value || 0),
     receiptNo: el('or-receipt').value.trim() || '-',

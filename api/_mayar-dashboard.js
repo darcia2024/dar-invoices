@@ -26,8 +26,11 @@ function calcFee(rawFee) {
   return num(rawFee, 0);
 }
 
+// Calendar day in Cairo time (where the owner lives), Egypt's daylight saving included. The
+// field names still say "Wib" from when days were counted in Jakarta time.
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
 function toWibDateKey(ms) {
-  return new Date(num(ms, Date.now()) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return DAY_FORMAT.format(new Date(num(ms, Date.now())));
 }
 
 function parseExtraData(raw) {
@@ -180,7 +183,7 @@ async function readDarOpenRouterTopUps() {
         const date = /^\d{4}-\d{2}-\d{2}$/.test(String(log.date || "")) ? log.date : null;
         if (idr <= 0 || !date) continue;
         const usdMatch = String(log.note).match(/\$\s?(\d+(?:[.,]\d+)?)/);
-        const ts = num(log.createdAt, 0) && toWibDateKey(log.createdAt) === date ? num(log.createdAt, 0) : Date.parse(`${date}T12:00:00+07:00`);
+        const ts = num(log.createdAt, 0) && toWibDateKey(log.createdAt) === date ? num(log.createdAt, 0) : Date.parse(`${date}T12:00:00+02:00`);
         items.push({
           id: `dar-${log.id}`,
           receiptNo: "-",

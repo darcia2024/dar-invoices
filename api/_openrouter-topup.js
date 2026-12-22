@@ -1,4 +1,4 @@
-// OpenRouter top-ups recorded on the server, so a top-up is logged even when /dar isn't open.
+﻿// OpenRouter top-ups recorded on the server, so a top-up is logged even when /dar isn't open.
 // The account's total purchased credit only goes up when credit is bought: a rise since the last
 // total seen (bankAccountDetails.openrouter.seenCredits) is logged as spending from the account
 // the last OpenRouter top-up came from (Mandiri by default) at Rp 21.000 per dollar, the rate
@@ -12,8 +12,9 @@ const AUTO_SOURCE = "openrouter-auto";
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-function todayJakarta() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+// The owner's day (Cairo), the same day the dashboard puts on entries made there.
+function todayCairo() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 }
 
 async function fetchTotalCredits(timeoutMs = 6000) {
@@ -54,7 +55,7 @@ function lastTopUpBank(state) {
 
 // Pure: returns { state, log } where log is the new entry (or null) and state is unchanged when
 // nothing needs saving (same object).
-function applyTopUp(state, total, today = todayJakarta()) {
+function applyTopUp(state, total, today = todayCairo()) {
   state = state && typeof state === "object" ? state : {};
   const seen = seenCredits(state);
   if (!seen || total < seen) return { state: withSeen(state, total), log: null };
