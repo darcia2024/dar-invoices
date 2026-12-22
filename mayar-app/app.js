@@ -185,11 +185,16 @@ function renderKpis(data) {
   el('kpi-or-badge').textContent = `$${Number(or.totalUsd || 0).toFixed(2)}`;
   el('kpi-or-foot').textContent = `${or.count} top-up · Bulan ini ${fmtRp(or.monthIdr)} ($${Number(or.monthUsd || 0).toFixed(2)})`;
 
-  el('kpi-profit').textContent = fmtRp(data.summary.profitAllNet ?? (data.summary.allNet - or.totalIdr));
-  const margin = data.summary.allNet > 0
-    ? Math.round(((data.summary.allNet - or.totalIdr) / data.summary.allNet) * 100)
-    : 0;
-  el('kpi-profit-foot').textContent = `Margin bersih ${margin}% setelah fee & AI`;
+  // Same month on both sides: this month's Mayar net minus this month's OpenRouter top-ups.
+  const monthKey = String(data.todayWib || '').slice(0, 7);
+  const monthNet = (data.transactions || [])
+    .filter((t) => t.status === 'paid' && String(t.dateWib || '').startsWith(monthKey))
+    .reduce((s, t) => s + (t.net || 0), 0);
+  const monthProfit = monthNet - (or.monthIdr || 0);
+  el('kpi-profit').textContent = fmtRp(monthProfit);
+  const margin = monthNet > 0 ? Math.round((monthProfit / monthNet) * 100) : 0;
+  el('kpi-profit-foot').textContent =
+    `Bulan ini: net ${fmtRp(monthNet)} − AI ${fmtRp(or.monthIdr || 0)} · margin ${margin}%`;
 
   el('unpaid-pill').textContent =
     `${data.summary.unpaidCount} belum bayar (${fmtRp(data.summary.unpaidPotential)})`;
