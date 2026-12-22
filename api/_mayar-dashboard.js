@@ -5,6 +5,9 @@
 const { hasValidSession, requestWorkspace, redisCommand } = require("./_session");
 
 const OPENROUTER_REDIS_KEY = "dar-invoices:openrouter-expenses";
+// The last overview that loaded. api.mayar.id is sometimes slow for minutes; then the page shows
+// this copy (marked stale) instead of an empty screen.
+const LAST_OVERVIEW_KEY = "dar-invoices:mayar-overview-last";
 const OVERVIEW_TTL_MS = 20 * 1000;
 const DETAIL_CONCURRENCY = 6;
 
@@ -45,6 +48,43 @@ async function mayarFetch(endpoint, key, timeoutMs = 12000) {
     throw err;
   }
   return res.json();
+}
+
+// One more try after a timeout or a 5xx, within the given total time.
+async function mayarFetchRetry(endpoint, key, firstMs, secondMs) {
+  try {
+    return await mayarFetch(endpoint, key, firstMs);
+  } catch (e) {
+    const transient = !e.statusCode || e.statusCode >= 500;
+    if (!transient) throw e;
+    return mayarFetch(endpoint, key, secondMs);
+  }
+}
+
+async function readLastOverview() {
+  try {
+    const raw = await redisCommand(["GET", LAST_OVERVIEW_KEY]);
+    if (!raw) return null;
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch (e) {
+    console.error("mayar last overview read failed:", e.message);
+    return null;
+  }
+}
+
+async function saveLastOverview(payload) {
+  try {
+    await redisCommand(["SET", LAST_OVERVIEW_KEY, JSON.stringify(payload)]);
+  } catch (e) {
+    console.error("mayar last overview save failed:", e.message);
+  }
+}
+
+// The saved copy, with today's OpenRouter records (they live in Redis, not at Mayar).
+async function staleOverview(reason) {
+  const last = await readLastOverview();
+  if (!last) return null;
+  return { ...last, stale: true, staleReason: reason, servedAt: new Date().toISOString() };
 }
 
 async function fetchAllPages(baseEndpoint, key, maxPages = 8) {
@@ -190,7 +230,7 @@ async function buildOverview(key, force = false) {
   // Fast single-wave parallel fetch (~2-4s total) using limit=25 for transactions so Vercel never times out.
   // Older history pages are fetched progressively by the frontend via ?txPage=<cursor>.
   const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore] = await Promise.all([
-    mayarFetch("/hl/v2/balances", key, 10000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
+    mayarFetchRetry("/hl/v2/balances", key, 8000, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/daily", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions?limit=25", key, 15000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/unpaid?limit=30", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
@@ -198,11 +238,31 @@ async function buildOverview(key, force = false) {
   ]);
 
   if (!balSettled.ok && !paidSettled.ok) {
-    if (overviewCache.payload) return { ...overviewCache.payload, rateLimited: true };
-    throw balSettled.e || paidSettled.e;
+    const err = balSettled.e || paidSettled.e;
+    if (overviewCache.payload) return { ...overviewCache.payload, rateLimited: true, stale: true, staleReason: err.message };
+    const saved = await staleOverview(err.message);
+    if (saved) return saved;
+    throw err;
   }
+  // Only one side came back: fill the other from the saved copy rather than showing zeros.
+  const last = !balSettled.ok || !paidSettled.ok ? await readLastOverview() : null;
 
   const balancesRes = balSettled.ok ? balSettled.v : { data: {} };
+  if (!paidSettled.ok && last) {
+    // Transactions timed out: keep the saved list and totals, with the balance that did arrive.
+    const b = Array.isArray(balancesRes.data) ? balancesRes.data[0] || {} : balancesRes.data || {};
+    return {
+      ...last,
+      balance: {
+        active: Math.round(num(b.balanceActive, 0)),
+        pending: Math.round(num(b.balancePending, 0)),
+        total: Math.round(num(b.balance, num(b.balanceActive, 0) + num(b.balancePending, 0))),
+      },
+      stale: true,
+      staleReason: paidSettled.e.message,
+      servedAt: new Date(now).toISOString(),
+    };
+  }
   const dailyRes = dailySettled.ok ? dailySettled.v : { data: {} };
   const paidPage = paidSettled.ok ? paidSettled.v : { data: [], hasMore: false, nextStartingAfter: null, total: 0 };
   const unpaidPage = unpaidSettled.ok ? unpaidSettled.v : { data: [] };
@@ -336,7 +396,17 @@ async function buildOverview(key, force = false) {
     transactions: [...paid, ...unpaid].sort((a, b) => b.createdAt - a.createdAt),
   };
 
+  if (!balSettled.ok && last && last.balance) {
+    // Balance timed out but the transactions came: show the saved balance, marked stale.
+    payload.balance = last.balance;
+    payload.stale = true;
+    payload.staleReason = balSettled.e.message;
+    payload.staleBalanceAt = last.fetchedAt;
+    return payload;
+  }
+
   overviewCache = { ts: now, payload };
+  if (balSettled.ok && paidSettled.ok) await saveLastOverview(payload);
   return payload;
 }
 

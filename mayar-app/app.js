@@ -201,8 +201,10 @@ function renderKpis(data) {
     second: '2-digit',
     hour12: false,
   }).format(new Date(data.fetchedAt));
-  el('sync-meta').textContent = `${data.environment.toUpperCase()} · Terakhir sinkron ${syncStr} WIB`;
-  el('live-dot').classList.remove('error');
+  el('sync-meta').textContent = data.stale
+    ? `${data.environment.toUpperCase()} · Mayar lagi lambat, ini data terakhir (${syncStr} WIB) · coba Refresh sebentar lagi`
+    : `${data.environment.toUpperCase()} · Terakhir sinkron ${syncStr} WIB`;
+  el('live-dot').classList.toggle('error', Boolean(data.stale));
 }
 
 function buildDateWindow(days, todayWib) {
