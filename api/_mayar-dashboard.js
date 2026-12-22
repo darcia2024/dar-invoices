@@ -3,6 +3,7 @@
 // Reads MAYAR_API_KEY from Vercel env; stores OpenRouter expenses in Upstash Redis.
 // Zero financial secrets or personal receipts are committed to the repo.
 const { hasValidSession, requestWorkspace, redisCommand } = require("./_session");
+const { syncOpenRouterUsage, IDR_PER_USD } = require("./_openrouter-topup");
 
 const OPENROUTER_REDIS_KEY = "dar-invoices:openrouter-expenses";
 // The last overview that loaded. api.mayar.id is sometimes slow for minutes; then the page shows
@@ -272,13 +273,14 @@ async function buildOverview(key, force = false) {
 
   // Fast single-wave parallel fetch (~2-4s total) using limit=25 for transactions so Vercel never times out.
   // Older history pages are fetched progressively by the frontend via ?txPage=<cursor>.
-  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore, darTopUps] = await Promise.all([
+  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore, darTopUps, usageStore] = await Promise.all([
     mayarFetchRetry("/hl/v2/balances", key, 8000, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/daily", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions?limit=25", key, 15000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/unpaid?limit=30", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     readOpenRouterStore(),
     readDarOpenRouterTopUps(),
+    syncOpenRouterUsage().catch(() => ({ days: {} })),
   ]);
   if (darTopUps.length) {
     orStore.items = [...orStore.items, ...darTopUps].sort((a, b) => num(b.ts, 0) - num(a.ts, 0));
@@ -377,6 +379,19 @@ async function buildOverview(key, force = false) {
     dailyMap.set(dKey, cur);
   }
 
+  // Credit used per day (OpenRouter's days), in rupiah at what the bank charges per dollar.
+  const usageDays = Object.entries((usageStore && usageStore.days) || {})
+    .map(([date, d]) => ({ date, usd: num(d.usd, 0), idr: Math.round(num(d.usd, 0) * IDR_PER_USD), requests: num(d.requests, 0), top: Array.isArray(d.top) ? d.top : [] }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  let usageMonthUsd = 0;
+  for (const u of usageDays) {
+    if (u.date.startsWith(monthKey)) usageMonthUsd += u.usd;
+    const cur = dailyMap.get(u.date) || { date: u.date, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.usageIdr = u.idr;
+    cur.usageUsd = u.usd;
+    dailyMap.set(u.date, cur);
+  }
+
   const dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   const planMap = new Map();
@@ -437,6 +452,14 @@ async function buildOverview(key, force = false) {
       todayIdr: orTodayIdr,
       todayUsd: Number(orTodayUsd.toFixed(2)),
       items: orItems,
+    },
+    openrouterUsage: {
+      fetchedAt: usageStore && usageStore.fetchedAt ? new Date(usageStore.fetchedAt).toISOString() : null,
+      idrPerUsd: IDR_PER_USD,
+      monthKey,
+      monthUsd: Number(usageMonthUsd.toFixed(2)),
+      monthIdr: Math.round(usageMonthUsd * IDR_PER_USD),
+      days: usageDays,
     },
     dailySeries,
     byPlan,

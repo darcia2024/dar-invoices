@@ -198,7 +198,8 @@ function renderKpis(data) {
   const or = data.openrouter || { count: 0, totalIdr: 0, totalUsd: 0, monthCount: 0, monthIdr: 0, monthUsd: 0, exactCount: 0 };
   el('kpi-or').textContent = fmtRp(or.totalIdr);
   el('kpi-or-badge').textContent = `$${Number(or.totalUsd || 0).toFixed(2)}`;
-  el('kpi-or-foot').textContent = `${or.count} top-up · Bulan ini ${fmtRp(or.monthIdr)} ($${Number(or.monthUsd || 0).toFixed(2)})`;
+  const use = data.openrouterUsage || { monthIdr: 0, monthUsd: 0 };
+  el('kpi-or-foot').textContent = `${or.count} top-up · Bulan ini ${fmtRp(or.monthIdr)} ($${Number(or.monthUsd || 0).toFixed(2)}) · Kepake ${fmtRp(use.monthIdr)} ($${Number(use.monthUsd || 0).toFixed(2)})`;
 
   // Same month on both sides: this month's Mayar net minus this month's OpenRouter top-ups.
   const monthKey = String(data.todayWib || '').slice(0, 7);
@@ -244,7 +245,8 @@ function renderChart(data) {
   const dates = buildDateWindow(state.chartDays, data.todayWib);
   const byDate = new Map(data.dailySeries.map((r) => [r.date, r]));
   const rows = dates.map((d) => byDate.get(d) || { date: d, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 });
-  const maxVal = Math.max(...rows.map((r) => Math.max(r.gross, r.openrouterIdr || 0)), 10000);
+  // Pink is the credit used that day (the daily AI cost); top-ups show in the tooltip.
+  const maxVal = Math.max(...rows.map((r) => Math.max(r.gross, r.usageIdr || 0)), 10000);
 
   const containerW = Math.round(wrap.clientWidth || 760);
   const isMobileChart = containerW < 520;
@@ -280,7 +282,7 @@ function renderChart(data) {
 
   const bars = rows.map((r, i) => {
     const revH = Math.max(r.gross > 0 ? 4 : 2, (r.gross / maxVal) * plotH);
-    const expVal = r.openrouterIdr || 0;
+    const expVal = r.usageIdr || 0;
     const expH = expVal > 0 ? Math.max(4, (expVal / maxVal) * plotH) : 0;
     const gx = padL + i * step + (step - groupW) / 2;
     const ry = padT + plotH - revH;
@@ -296,7 +298,7 @@ function renderChart(data) {
       : '';
     const expRect = expH > 0
       ? `<rect x="${ex}" y="${ey}" width="${expW}" height="${expH}" rx="2" class="chart-bar expense"
-          data-date="${escapeHtml(r.date)}" data-gross="${r.gross}" data-net="${r.net}" data-count="${r.count}" data-or="${expVal}" data-orusd="${r.openrouterUsd || 0}" />`
+          data-date="${escapeHtml(r.date)}" data-gross="${r.gross}" data-net="${r.net}" data-count="${r.count}" data-use="${expVal}" data-useusd="${r.usageUsd || 0}" data-or="${r.openrouterIdr || 0}" data-orusd="${r.openrouterUsd || 0}" />`
       : '';
     return `
       <g>
@@ -306,7 +308,9 @@ function renderChart(data) {
           data-gross="${r.gross}"
           data-net="${r.net}"
           data-count="${r.count}"
-          data-or="${expVal}"
+          data-use="${expVal}"
+          data-useusd="${r.usageUsd || 0}"
+          data-or="${r.openrouterIdr || 0}"
           data-orusd="${r.openrouterUsd || 0}" />
         ${expRect}
         ${lbl}
@@ -332,11 +336,14 @@ function renderChart(data) {
       const count = Number(bar.getAttribute('data-count'));
       const orIdr = Number(bar.getAttribute('data-or') || 0);
       const orUsd = Number(bar.getAttribute('data-orusd') || 0);
+      const useIdr = Number(bar.getAttribute('data-use') || 0);
+      const useUsd = Number(bar.getAttribute('data-useusd') || 0);
       tooltip.innerHTML = `
         <strong>${escapeHtml(fmtShortDate(d))} (${escapeHtml(d)})</strong>
         <div>Mayar Kotor: <span class="mono">${fmtRp(gross)}</span></div>
         <div>Mayar Net: <span class="mono">${fmtRp(net)}</span> (${count} trx)</div>
-        ${orIdr > 0 ? `<div style="color:var(--pink)">OpenRouter: <span class="mono">${fmtRp(orIdr)}</span> ($${orUsd.toFixed(2)})</div>` : ''}
+        ${useIdr > 0 ? `<div style="color:var(--pink)">Pemakaian AI: <span class="mono">${fmtRp(useIdr)}</span> ($${useUsd.toFixed(2)})</div>` : ''}
+        ${orIdr > 0 ? `<div class="muted-sm">Top-up hari ini: <span class="mono">${fmtRp(orIdr)}</span> ($${orUsd.toFixed(2)})</div>` : ''}
       `;
       tooltip.classList.remove('hidden');
       moveTooltip(ev);
@@ -602,6 +609,39 @@ function exportCsv() {
   toast(`Berhasil ekspor ${rows.length} transaksi ke CSV.`);
 }
 
+// Credit used per day. A report: the money is counted as spending once, at the top-up.
+function renderUsage(data) {
+  const u = data.openrouterUsage || { days: [], monthUsd: 0, monthIdr: 0, idrPerUsd: 21000 };
+  const days = u.days || [];
+  const shownDays = days.filter((d) => d.date.startsWith(u.monthKey || ''));
+  const avg = shownDays.length ? u.monthIdr / shownDays.length : 0;
+  el('usage-month-pill').textContent = `Bulan ini: ${fmtRp(u.monthIdr)} ($${Number(u.monthUsd || 0).toFixed(2)})`;
+  el('usage-meta').textContent = days.length
+    ? `Rata-rata ${fmtRp(avg)}/hari bulan ini · $1 = ${fmtRp(u.idrPerUsd)} · hari = hari UTC (jam 02.00 Kairo), hari ini muncul besok · cuma laporan, duitnya udah kehitung pas top-up`
+    : 'Belum ada data pemakaian (butuh OPENROUTER_MANAGEMENT_KEY).';
+  const toggle = el('btn-usage-toggle');
+  toggle.classList.toggle('hidden', days.length <= 7);
+  toggle.textContent = state.usageShowAll ? 'Ringkas (7 hari)' : `Tampilkan semua (${days.length})`;
+  const tbody = el('usage-tbody');
+  if (!days.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Belum ada data pemakaian OpenRouter.</td></tr>';
+    return;
+  }
+  const rows = state.usageShowAll ? days : days.slice(0, 7);
+  tbody.innerHTML = rows.map((d) => {
+    const top = (d.top || [])[0];
+    const model = top ? String(top.model).split('/').pop() : '-';
+    return `
+      <tr>
+        <td>${escapeHtml(fmtShortDate(d.date))} <span class="muted-sm">${escapeHtml(d.date)}</span></td>
+        <td class="num mono">${Number(d.requests || 0).toLocaleString('id-ID')}</td>
+        <td class="num mono">$${Number(d.usd || 0).toFixed(2)}</td>
+        <td class="num mono cell-expense">${fmtRp(d.idr)}</td>
+        <td>${escapeHtml(model)}</td>
+      </tr>`;
+  }).join('');
+}
+
 function renderOpenRouter(data) {
   const or = data.openrouter || { items: [], count: 0, exactCount: 0, totalIdr: 0, totalUsd: 0, monthCount: 0, monthIdr: 0, monthUsd: 0 };
   el('or-meta').textContent = `${or.count} top-up tercatat · Total ${fmtRp(or.totalIdr)} ($${Number(or.totalUsd || 0).toFixed(2)}) · Tersimpan di cloud`;
@@ -714,6 +754,12 @@ function recomputeAggregates(data) {
     cur.openrouterUsd += Number(item.usd || 0);
     dailyMap.set(dKey, cur);
   }
+  for (const u of (data.openrouterUsage?.days || [])) {
+    const cur = dailyMap.get(u.date) || { date: u.date, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.usageIdr = u.idr;
+    cur.usageUsd = u.usd;
+    dailyMap.set(u.date, cur);
+  }
   data.dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   const planMap = new Map();
@@ -798,6 +844,7 @@ async function loadOverview(force = false) {
     renderPlans(data);
     renderTable();
     renderOpenRouter(data);
+    renderUsage(data);
     if (data.pagination && data.pagination.hasMorePaid && data.pagination.nextPaidCursor) {
       loadRemainingHistory(data.pagination.nextPaidCursor);
     }
@@ -865,6 +912,10 @@ el('drawer-backdrop').addEventListener('click', closeDrawer);
 el('btn-or-toggle').addEventListener('click', () => {
   state.orShowAll = !state.orShowAll;
   if (state.data) renderOpenRouter(state.data);
+});
+el('btn-usage-toggle').addEventListener('click', () => {
+  state.usageShowAll = !state.usageShowAll;
+  if (state.data) renderUsage(state.data);
 });
 el('btn-or-add').addEventListener('click', openOrModal);
 el('btn-or-import').addEventListener('click', () => el('or-import-file').click());

@@ -143,4 +143,52 @@ function keepAutoTopUps(previous, incoming) {
   return out;
 }
 
-module.exports = { fetchTotalCredits, applyTopUp, syncOpenRouterTopUp, keepAutoTopUps, AUTO_SOURCE, IDR_PER_USD };
+// Daily OpenRouter usage (credit actually spent per day, the whole account), kept in Redis so the
+// history outlives OpenRouter's 30-day activity window. Days are OpenRouter's finished UTC days.
+// It's a report only: the money left the bank at the top-up, which is what /dar counts as spending.
+const USAGE_KEY = "dar-invoices:openrouter-usage";
+const USAGE_MAX_AGE_MS = 30 * 60 * 1000;
+
+async function syncOpenRouterUsage({ force = false } = {}) {
+  let saved = null;
+  try {
+    const raw = await redisCommand(["GET", USAGE_KEY]);
+    saved = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+  } catch (e) {
+    console.error("openrouter usage read failed:", e.message);
+  }
+  const store = saved && saved.days && typeof saved.days === "object" ? saved : { fetchedAt: 0, days: {} };
+  const key = process.env.OPENROUTER_MANAGEMENT_KEY;
+  if (!key || (!force && Date.now() - (Number(store.fetchedAt) || 0) < USAGE_MAX_AGE_MS)) return store;
+  try {
+    const r = await fetch("https://openrouter.ai/api/v1/activity", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!r.ok) return store;
+    const body = await r.json().catch(() => ({}));
+    const rows = Array.isArray(body && body.data) ? body.data : [];
+    const fresh = {};
+    for (const row of rows) {
+      const date = String(row.date || row.day || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const usd = Number(row.usage ?? row.cost) || 0;
+      const d = (fresh[date] = fresh[date] || { usd: 0, requests: 0, models: {} });
+      d.usd += usd;
+      d.requests += Number(row.requests) || 0;
+      const model = String(row.model || row.model_permaslug || "lainnya");
+      d.models[model] = (d.models[model] || 0) + usd;
+    }
+    for (const [date, d] of Object.entries(fresh)) {
+      const top = Object.entries(d.models).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([model, usd]) => ({ model, usd: Math.round(usd * 10000) / 10000 }));
+      store.days[date] = { usd: Math.round(d.usd * 10000) / 10000, requests: d.requests, top };
+    }
+    store.fetchedAt = Date.now();
+    await redisCommand(["SET", USAGE_KEY, JSON.stringify(store)]);
+  } catch (e) {
+    console.error("openrouter usage sync failed:", e.message);
+  }
+  return store;
+}
+
+module.exports = { syncOpenRouterUsage, fetchTotalCredits, applyTopUp, syncOpenRouterTopUp, keepAutoTopUps, AUTO_SOURCE, IDR_PER_USD };

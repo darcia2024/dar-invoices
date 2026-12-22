@@ -126,7 +126,7 @@
           <div class="panel-head">
             <div>
               <h2>Pemasukan Harian vs OpenRouter</h2>
-              <p class="muted-sm">Biru: pemasukan lunas Mayar · Pink: top-up OpenRouter</p>
+              <p class="muted-sm">Biru: pemasukan lunas Mayar · Pink: pemakaian OpenRouter hari itu</p>
             </div>
             <div class="tab-group" role="group" aria-label="Rentang grafik">
               <button class="tab-btn active" data-days="7" type="button">7H</button>
@@ -200,6 +200,36 @@
             </thead>
             <tbody id="tx-tbody">
               <tr><td colspan="9" class="table-empty">Memuat transaksi...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- OpenRouter daily usage (report only; spending is counted at the top-up) -->
+      <section class="ledger-section" id="usage-section">
+        <div class="panel-head table-head">
+          <div>
+            <h2>Pemakaian OpenRouter per Hari</h2>
+            <p class="muted-sm" id="usage-meta">Memuat pemakaian harian...</p>
+          </div>
+          <div class="filters">
+            <span class="pink-note mono" id="usage-month-pill">Bulan ini: Rp 0</span>
+            <button class="btn-ghost" id="btn-usage-toggle" type="button">Tampilkan semua</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th class="num">Request</th>
+                <th class="num">USD</th>
+                <th class="num">Rupiah</th>
+                <th>Model terbanyak</th>
+              </tr>
+            </thead>
+            <tbody id="usage-tbody">
+              <tr><td colspan="5" class="table-empty">Memuat pemakaian OpenRouter...</td></tr>
             </tbody>
           </table>
         </div>

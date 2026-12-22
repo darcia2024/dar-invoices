@@ -6,7 +6,7 @@ const { redisCommand } = require("./_session");
 const { listSubscriptions, sendToAccount } = require("./_push");
 const { WORKSPACES } = require("./_workspaces");
 const { temantiketInvoices, withTemantiket } = require("./_temantiket");
-const { syncOpenRouterTopUp } = require("./_openrouter-topup");
+const { syncOpenRouterTopUp, syncOpenRouterUsage } = require("./_openrouter-topup");
 
 function stateKey(ws) {
   return ws ? `dar-invoices:ws:${ws}:billing-state` : "dar-invoices:billing-state";
@@ -297,6 +297,13 @@ module.exports = async function handler(req, res) {
     }
   } catch (error) {
     report.push({ ws: "dar", openrouterError: error.message });
+  }
+  // Keep yesterday's OpenRouter usage, even on days the Mayar page isn't opened.
+  try {
+    const usage = await syncOpenRouterUsage({ force: true });
+    report.push({ ws: "dar", openrouterUsageDays: Object.keys(usage.days || {}).length });
+  } catch (error) {
+    report.push({ ws: "dar", openrouterUsageError: error.message });
   }
   for (const ws of [null, ...Object.keys(WORKSPACES)]) {
     try {
