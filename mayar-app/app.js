@@ -221,26 +221,35 @@ function renderChart(data) {
   const rows = dates.map((d) => byDate.get(d) || { date: d, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 });
   const maxVal = Math.max(...rows.map((r) => Math.max(r.gross, r.openrouterIdr || 0)), 10000);
 
-  const W = Math.max(420, Math.round(wrap.clientWidth || 760));
-  const H = 220;
-  const padL = 62;
-  const padR = 14;
-  const padT = 16;
-  const padB = 30;
+  const containerW = Math.round(wrap.clientWidth || 760);
+  const isMobileChart = containerW < 520;
+  const W = Math.max(320, containerW);
+  const H = isMobileChart ? 205 : 220;
+  const padL = isMobileChart ? 42 : 62;
+  const padR = isMobileChart ? 20 : 14;
+  const padT = 14;
+  const padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const step = plotW / rows.length;
-  const groupW = Math.max(10, Math.min(44, step * 0.7));
-  const revW = Math.max(5, Math.round(groupW * 0.6));
-  const expW = Math.max(4, groupW - revW - 2);
+  const groupW = Math.max(8, Math.min(44, step * 0.72));
+  const revW = Math.max(4, Math.round(groupW * 0.6));
+  const expW = Math.max(3, groupW - revW - 2);
 
   const gridLines = [0, 0.25, 0.5, 0.75, 1].map((frac) => {
     const y = padT + plotH * (1 - frac);
-    const labelVal = Math.round((maxVal * frac) / 1000);
-    const label = frac === 0 ? '0' : `${labelVal.toLocaleString('id-ID')}rb`;
+    const val = maxVal * frac;
+    let label = '0';
+    if (frac > 0) {
+      if (val >= 1_000_000) {
+        label = `${(val / 1_000_000).toFixed(1).replace('.', ',')}jt`;
+      } else {
+        label = `${Math.round(val / 1000).toLocaleString('id-ID')}rb`;
+      }
+    }
     return `
       <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid" />
-      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="chart-label">${label}</text>
+      <text x="${padL - 7}" y="${y + 4}" text-anchor="end" class="chart-label">${label}</text>
     `;
   }).join('');
 
@@ -252,10 +261,11 @@ function renderChart(data) {
     const ry = padT + plotH - revH;
     const ex = gx + revW + 2;
     const ey = padT + plotH - expH;
-    const stride = Math.ceil(rows.length / 8);
+    const maxTicks = isMobileChart ? 5 : 8;
+    const stride = Math.ceil(rows.length / maxTicks);
     const isLast = i === rows.length - 1;
-    const tooCloseToLast = !isLast && rows.length - 1 - i < Math.max(2, Math.floor(stride / 1.5));
-    const showLabel = rows.length <= 10 || isLast || (i % stride === 0 && !tooCloseToLast);
+    const tooCloseToLast = !isLast && rows.length - 1 - i < Math.max(2, Math.floor(stride / 1.4));
+    const showLabel = rows.length <= (isMobileChart ? 7 : 10) || isLast || (i % stride === 0 && !tooCloseToLast);
     const lbl = showLabel
       ? `<text x="${gx + groupW / 2}" y="${H - 10}" text-anchor="middle" class="chart-label">${escapeHtml(fmtShortDate(r.date))}</text>`
       : '';

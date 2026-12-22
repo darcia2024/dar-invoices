@@ -1060,19 +1060,346 @@ th.actions-col, td.actions-col {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
   .shell {
-    padding: 18px 16px 48px;
+    padding: 16px 16px calc(48px + env(safe-area-inset-bottom, 0px));
   }
-  .balance-side,
+
+  /* Header: clean 2-row layout, no orphan Refresh button */
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-bottom: 16px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+  }
+
+  .brand h1 {
+    font-size: 16px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-actions .btn-ghost {
+    height: 34px;
+    padding: 0 7px;
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .topbar-actions #sound-label {
+    display: none;
+  }
+
+  .topbar-actions .countdown {
+    display: none;
+  }
+
+  .topbar-actions .btn-primary {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* Balance Band & Metrics Strip: crisp 2-col compact mobile rhythm */
+  .balance-band {
+    padding: 22px 0 18px;
+    gap: 18px;
+  }
+
+  .hero-figure {
+    font-size: 32px;
+  }
+
+  .balance-side {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding-top: 16px;
+  }
+
+  .sub-figure {
+    font-size: 18px;
+  }
+
   .metrics-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 16px;
+    padding: 18px 0;
   }
+
   .metric-item {
-    padding-left: 0;
+    padding: 0 !important;
+    border-left: 0 !important;
+  }
+
+  .metric-item .kpi-value {
+    font-size: 16.5px;
+  }
+
+  .kpi-label {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 11.5px;
+    margin-bottom: 5px;
+  }
+
+  .kpi-foot {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  /* Analytics */
+  .analytics-grid {
+    padding: 22px 0;
+    gap: 24px;
+  }
+
+  .panel-head {
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+
+  .panel-side {
+    padding-top: 22px;
+  }
+
+  .chart-wrap {
+    height: 205px;
+  }
+
+  /* Filters: full-width search & tidy stacked tab rows */
+  .ledger-section {
+    padding-top: 24px;
+  }
+
+  .table-head {
+    align-items: stretch;
+  }
+
+  .filters {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .tab-group {
+    width: 100%;
+    gap: 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tab-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .search-line {
+    width: 100%;
+    padding: 6px 2px 8px;
+  }
+
+  .search-line input {
+    width: 100%;
+    flex: 1;
+    font-size: 13px;
+  }
+
+  /* Native stacked mobile ledger rows (ZERO horizontal scroll!) */
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  .table-scroll table,
+  .table-scroll tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .table-scroll thead {
+    display: none;
+  }
+
+  /* Mayar Buyer Transactions rows */
+  #tx-tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "email amount"
+      "time status"
+      "meta action";
+    gap: 4px 12px;
+    padding: 13px 0;
+    align-items: center;
+  }
+
+  #tx-tbody td {
+    display: block;
+    padding: 0 !important;
+    white-space: normal;
+    min-width: 0;
+    text-align: left !important;
+    border: 0;
+  }
+
+  #tx-tbody td.table-empty {
+    grid-column: 1 / -1;
+    text-align: center !important;
+    padding: 28px 8px !important;
+  }
+
+  #tx-tbody td:nth-child(1) { grid-area: time; }
+  #tx-tbody td:nth-child(2) { display: none; }
+  #tx-tbody td:nth-child(3) { grid-area: email; }
+  #tx-tbody td:nth-child(4) { grid-area: meta; font-size: 11px; }
+  #tx-tbody td:nth-child(5) { display: none; }
+  #tx-tbody td:nth-child(6) { grid-area: status; text-align: right !important; justify-self: end; }
+  #tx-tbody td:nth-child(7) { grid-area: amount; text-align: right !important; font-weight: 700; font-size: 13.5px; justify-self: end; }
+  #tx-tbody td:nth-child(8) { display: none; }
+  #tx-tbody td:nth-child(9) { grid-area: action; text-align: right !important; justify-self: end; }
+
+  #tx-tbody .cell-email {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #tx-tbody .cell-sub {
+    display: none;
+  }
+
+  #tx-tbody .cell-time-col {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    min-width: 0;
+  }
+
+  #tx-tbody .cell-time-main {
+    font-size: 11.5px;
+  }
+
+  #tx-tbody .cell-time-date,
+  #tx-tbody .cell-order {
+    font-size: 10.5px;
+  }
+
+  #tx-tbody .row-actions {
+    gap: 4px;
+  }
+
+  #tx-tbody .btn-xs {
+    height: 28px;
+    padding: 0 9px;
+    background: var(--blue-soft);
+  }
+
+  /* OpenRouter Expense rows */
+  #or-tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "card idr"
+      "time usd"
+      "note action";
+    gap: 4px 12px;
+    padding: 13px 0;
+    align-items: center;
+  }
+
+  #or-tbody td {
+    display: block;
+    padding: 0 !important;
+    white-space: normal;
+    min-width: 0;
+    text-align: left !important;
+  }
+
+  #or-tbody td.table-empty {
+    grid-column: 1 / -1;
+    text-align: center !important;
+    padding: 28px 8px !important;
+  }
+
+  #or-tbody td:nth-child(1) { grid-area: time; }
+  #or-tbody td:nth-child(2) { display: none; }
+  #or-tbody td:nth-child(3) { grid-area: card; font-weight: 600; font-size: 13px; }
+  #or-tbody td:nth-child(4) { grid-area: note; font-size: 11.5px; color: var(--text-soft); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #or-tbody td:nth-child(5) { grid-area: usd; text-align: right !important; font-size: 11.5px; color: var(--text-muted); justify-self: end; }
+  #or-tbody td:nth-child(6) { grid-area: idr; text-align: right !important; font-size: 13.5px; justify-self: end; }
+  #or-tbody td:nth-child(7) { grid-area: action; text-align: right !important; justify-self: end; }
+
+  #or-tbody .cell-time-col {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    min-width: 0;
+  }
+
+  #or-tbody .cell-time-main {
+    font-size: 11.5px;
+  }
+
+  #or-tbody .cell-time-date,
+  #or-tbody .cell-order {
+    font-size: 10.5px;
+  }
+
+  #openrouter-section .filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #openrouter-section .pink-note {
+    width: 100%;
+  }
+
+  /* Drawer & modal comfortable mobile spacing */
+  .drawer {
+    width: 100vw;
     border-left: 0;
   }
-  .search-line input {
-    width: 160px;
+
+  .drawer-body {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+
+  .toast-root {
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .toast {
+    max-width: none;
   }
 }
