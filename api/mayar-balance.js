@@ -1,13 +1,19 @@
 // Mayar Wallet balance for the owner's own dashboard (/dar) only. Needs MAYAR_API_KEY in the
 // Vercel env (Mayar dashboard → Integration → API Key). Read-only: it never moves money.
+// Also serves /dar/mayar dashboard actions (?dashboard=1, ?txId=..., POST/DELETE OpenRouter)
+// via ./_mayar-dashboard to stay within Vercel Hobby's 12 serverless function limit.
 const { hasValidSession, requestWorkspace } = require("./_session");
+const handleDashboard = require("./_mayar-dashboard");
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "POST" || req.method === "DELETE" || (req.method === "GET" && req.query && (req.query.dashboard || req.query.txId))) {
+    return handleDashboard(req, res);
+  }
   if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
+    res.setHeader("Allow", "GET, POST, DELETE");
     return res.status(405).json({ error: "Method not allowed" });
   }
   let wsSlug = null;

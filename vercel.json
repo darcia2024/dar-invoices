@@ -21,7 +21,7 @@
     "api/assistant.js": {
       "maxDuration": 60
     },
-    "api/mayar-dashboard.js": {
+    "api/mayar-balance.js": {
       "maxDuration": 30
     },
     "api/workspace.js": {

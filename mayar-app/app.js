@@ -494,7 +494,7 @@ async function openDrawer(tx) {
 
   if (tx.status === 'paid' && tx.detailId) {
     try {
-      const res = await fetch(`/api/mayar-dashboard?txId=${encodeURIComponent(tx.detailId)}`, { credentials: 'same-origin' });
+      const res = await fetch(`/api/mayar-balance?txId=${encodeURIComponent(tx.detailId)}`, { credentials: 'same-origin' });
       if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
       if (!res.ok) return;
       const d = await res.json();
@@ -617,7 +617,7 @@ function renderOpenRouter(data) {
       const id = btn.getAttribute('data-id');
       if (!confirm('Hapus catatan OpenRouter ini?')) return;
       try {
-        const res = await fetch(`/api/mayar-dashboard?id=${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
+        const res = await fetch(`/api/mayar-balance?id=${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
         if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
         if (!res.ok) throw new Error('Gagal menghapus');
         toast('Catatan OpenRouter dihapus.', 'info');
@@ -647,7 +647,7 @@ function closeOrModal() {
 async function loadOverview(force = false) {
   setLoading(true);
   try {
-    const res = await fetch(`/api/mayar-dashboard${force ? '?force=1' : ''}`, { credentials: 'same-origin' });
+    const res = await fetch(`/api/mayar-balance?dashboard=1${force ? '&force=1' : ''}`, { credentials: 'same-origin' });
     if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -750,7 +750,7 @@ el('or-import-file').addEventListener('change', async (ev) => {
     const parsed = JSON.parse(await file.text());
     const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
     if (!items.length) throw new Error('File JSON tidak berisi daftar transaksi.');
-    const res = await fetch('/api/mayar-dashboard', {
+    const res = await fetch('/api/mayar-balance', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
@@ -780,7 +780,7 @@ el('or-form').addEventListener('submit', async (ev) => {
     note: el('or-note').value.trim() || 'OpenRouter Credits',
   };
   try {
-    const res = await fetch('/api/mayar-dashboard', {
+    const res = await fetch('/api/mayar-balance', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
