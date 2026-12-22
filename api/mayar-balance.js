@@ -9,7 +9,7 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) 
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "POST" || req.method === "DELETE" || (req.method === "GET" && req.query && (req.query.dashboard || req.query.txId))) {
+  if (req.method === "POST" || req.method === "DELETE" || (req.method === "GET" && req.query && (req.query.dashboard || req.query.txId || req.query.txPage))) {
     return handleDashboard(req, res);
   }
   if (req.method !== "GET") {
