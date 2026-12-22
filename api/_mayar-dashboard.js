@@ -6,7 +6,7 @@ const { hasValidSession, requestWorkspace, redisCommand } = require("./_session"
 
 const OPENROUTER_REDIS_KEY = "dar-invoices:openrouter-expenses";
 const OVERVIEW_TTL_MS = 20 * 1000;
-const DETAIL_CONCURRENCY = 4;
+const DETAIL_CONCURRENCY = 6;
 
 const detailCache = new Map();
 let overviewCache = { ts: 0, payload: null };
@@ -33,10 +33,10 @@ function parseExtraData(raw) {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
-async function mayarFetch(endpoint, key) {
+async function mayarFetch(endpoint, key, timeoutMs = 12000) {
   const res = await fetch(`https://api.mayar.id${endpoint}`, {
     headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -75,7 +75,7 @@ async function fetchAllPages(baseEndpoint, key, maxPages = 8) {
   return { items, total };
 }
 
-async function enrichRecentDetails(paidItems, key, limitCount = 50) {
+async function enrichRecentDetails(paidItems, key, limitCount = 12) {
   const targets = paidItems
     .slice(0, limitCount)
     .map((tx) => tx.paymentLinkTransactionId || tx.transactionId)
@@ -86,7 +86,7 @@ async function enrichRecentDetails(paidItems, key, limitCount = 50) {
     await Promise.allSettled(
       chunk.map(async (id) => {
         try {
-          const json = await mayarFetch(`/hl/v2/transactions/${encodeURIComponent(id)}`, key);
+          const json = await mayarFetch(`/hl/v2/transactions/${encodeURIComponent(id)}`, key, 3500);
           const d = json && json.data;
           if (!d) return;
           const extra = parseExtraData(d.extraData);
@@ -187,34 +187,36 @@ async function buildOverview(key, force = false) {
     return overviewCache.payload;
   }
 
-  let balancesRes;
-  let dailyRes;
-  let paidRes;
-  let unpaidRes;
-  try {
-    [balancesRes, dailyRes, paidRes, unpaidRes] = await Promise.all([
-      mayarFetch("/hl/v2/balances", key),
-      mayarFetch("/hl/v2/transactions/daily", key),
-      fetchAllPages("/hl/v2/transactions", key, 8),
-      fetchAllPages("/hl/v2/transactions/unpaid", key, 2),
-    ]);
-  } catch (err) {
-    if (overviewCache.payload && (err.statusCode === 429 || /429/.test(err.message))) {
-      return { ...overviewCache.payload, rateLimited: true };
-    }
-    throw err;
+  // Fast single-wave parallel fetch (~2-4s total) using limit=25 for transactions so Vercel never times out.
+  // Older history pages are fetched progressively by the frontend via ?txPage=<cursor>.
+  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore] = await Promise.all([
+    mayarFetch("/hl/v2/balances", key, 10000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
+    mayarFetch("/hl/v2/transactions/daily", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
+    mayarFetch("/hl/v2/transactions?limit=25", key, 15000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
+    mayarFetch("/hl/v2/transactions/unpaid?limit=30", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
+    readOpenRouterStore(),
+  ]);
+
+  if (!balSettled.ok && !paidSettled.ok) {
+    if (overviewCache.payload) return { ...overviewCache.payload, rateLimited: true };
+    throw balSettled.e || paidSettled.e;
   }
 
-  const rawPaid = paidRes.items.filter((t) => {
+  const balancesRes = balSettled.ok ? balSettled.v : { data: {} };
+  const dailyRes = dailySettled.ok ? dailySettled.v : { data: {} };
+  const paidPage = paidSettled.ok ? paidSettled.v : { data: [], hasMore: false, nextStartingAfter: null, total: 0 };
+  const unpaidPage = unpaidSettled.ok ? unpaidSettled.v : { data: [] };
+
+  const rawPaid = (Array.isArray(paidPage.data) ? paidPage.data : []).filter((t) => {
     const st = String(t.status || "").toLowerCase();
     return st === "paid" || st === "settled";
   });
   rawPaid.sort((a, b) => num(b.createdAt, 0) - num(a.createdAt, 0));
 
-  await enrichRecentDetails(rawPaid, key, 50);
-
   const paid = rawPaid.map(normalizePaidTx);
-  const unpaid = unpaidRes.items.map(normalizeUnpaidTx).sort((a, b) => b.createdAt - a.createdAt);
+  const unpaid = (Array.isArray(unpaidPage.data) ? unpaidPage.data : [])
+    .map(normalizeUnpaidTx)
+    .sort((a, b) => b.createdAt - a.createdAt);
 
   const todayWib = toWibDateKey(now);
   const todayPaid = paid.filter((t) => t.dateWib === todayWib);
@@ -237,7 +239,6 @@ async function buildOverview(key, force = false) {
     dailyMap.set(t.dateWib, cur);
   }
 
-  const orStore = await readOpenRouterStore();
   const orItems = orStore.items;
   const monthKey = todayWib.slice(0, 7);
   let orTotalIdr = 0;
@@ -306,10 +307,14 @@ async function buildOverview(key, force = false) {
       allFee,
       allNet,
       allPaidCount: paid.length,
-      totalRecordsFromApi: paidRes.total,
+      totalRecordsFromApi: typeof paidPage.total === "number" ? paidPage.total : paid.length,
       unpaidCount: unpaid.length,
       unpaidPotential,
       profitAllNet: allNet - orTotalIdr,
+    },
+    pagination: {
+      hasMorePaid: !paidSettled.ok || (Boolean(paidPage.hasMore) && Boolean(paidPage.nextStartingAfter)),
+      nextPaidCursor: !paidSettled.ok ? "__FIRST__" : (paidPage.nextStartingAfter || null),
     },
     openrouter: {
       syncedAt: orStore.syncedAt,
@@ -404,6 +409,27 @@ module.exports = async function handler(req, res) {
         return res.status(200).json((json && json.data) || {});
       }
 
+      const txPage = req.query && req.query.txPage ? String(req.query.txPage) : "";
+      if (txPage) {
+        const isFirst = txPage === "__FIRST__";
+        if (!isFirst && !/^\d{10,16}$/.test(txPage)) return res.status(400).json({ error: "Cursor tidak valid." });
+        const url = isFirst
+          ? "/hl/v2/transactions?limit=25"
+          : `/hl/v2/transactions?limit=25&startingAfter=${encodeURIComponent(txPage)}`;
+        const json = await mayarFetch(url, key, 15000);
+        const rows = (Array.isArray(json.data) ? json.data : [])
+          .filter((t) => {
+            const st = String(t.status || "").toLowerCase();
+            return st === "paid" || st === "settled";
+          })
+          .map(normalizePaidTx);
+        return res.status(200).json({
+          rows,
+          hasMore: Boolean(json.hasMore) && Boolean(json.nextStartingAfter) && rows.length > 0,
+          nextCursor: json.nextStartingAfter || null,
+        });
+      }
+
       const force = req.query && req.query.force === "1";
       const data = await buildOverview(key, force);
       return res.status(200).json(data);
@@ -456,6 +482,9 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
     console.error("mayar-dashboard error:", err.message);
+    if (err.statusCode === 401 || err.statusCode === 403) {
+      return res.status(502).json({ error: "API Key Mayar ditolak oleh api.mayar.id. Cek MAYAR_API_KEY di Vercel." });
+    }
     return res.status(err.statusCode === 429 ? 429 : 502).json({ error: err.message || "Gagal memuat data Mayar." });
   }
 };

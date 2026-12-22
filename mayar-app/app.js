@@ -169,9 +169,12 @@ function renderKpis(data) {
   el('kpi-total').textContent = fmtRp(data.balance.total);
 
   el('kpi-today-date').textContent = fmtShortDate(data.todayWib);
-  el('kpi-today').textContent = fmtRp(data.summary.todayGross);
-  el('kpi-today-foot').textContent =
-    `${data.summary.todayCount} transaksi lunas · Net ${fmtRp(data.summary.todayNet)}`;
+  const todayGrossDisplay = data.summary.todayCount > 0 ? data.summary.todayGross : (data.dailyApi?.tpvCount || 0);
+  const todayCountDisplay = data.summary.todayCount > 0 ? data.summary.todayCount : (data.dailyApi?.trxCount || 0);
+  el('kpi-today').textContent = fmtRp(todayGrossDisplay);
+  el('kpi-today-foot').textContent = data.summary.todayCount > 0
+    ? `${data.summary.todayCount} transaksi lunas · Net ${fmtRp(data.summary.todayNet)}`
+    : `${todayCountDisplay} transaksi lunas (memuat rincian...)`;
 
   el('kpi-all').textContent = fmtRp(data.summary.allGross);
   el('kpi-all-foot').textContent =
@@ -654,13 +657,98 @@ function closeOrModal() {
   el('or-modal').classList.add('hidden');
 }
 
+function recomputeAggregates(data) {
+  const paid = data.transactions.filter((t) => t.status === 'paid');
+  const todayWib = data.todayWib;
+  const todayPaid = paid.filter((t) => t.dateWib === todayWib);
+  data.summary.todayGross = todayPaid.reduce((s, t) => s + t.amount, 0);
+  data.summary.todayFee = todayPaid.reduce((s, t) => s + t.fee, 0);
+  data.summary.todayNet = todayPaid.reduce((s, t) => s + t.net, 0);
+  data.summary.todayCount = todayPaid.length;
+  data.summary.allGross = paid.reduce((s, t) => s + t.amount, 0);
+  data.summary.allFee = paid.reduce((s, t) => s + t.fee, 0);
+  data.summary.allNet = paid.reduce((s, t) => s + t.net, 0);
+  data.summary.allPaidCount = paid.length;
+  const orTotal = data.openrouter ? Number(data.openrouter.totalIdr || 0) : 0;
+  data.summary.profitAllNet = data.summary.allNet - orTotal;
+
+  const dailyMap = new Map();
+  for (const t of paid) {
+    const cur = dailyMap.get(t.dateWib) || { date: t.dateWib, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.gross += t.amount;
+    cur.net += t.net;
+    cur.fee += t.fee;
+    cur.count += 1;
+    dailyMap.set(t.dateWib, cur);
+  }
+  for (const item of (data.openrouter?.items || [])) {
+    const dKey = item.dateWib;
+    if (!dKey) continue;
+    const cur = dailyMap.get(dKey) || { date: dKey, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.openrouterIdr += Number(item.idr || 0);
+    cur.openrouterUsd += Number(item.usd || 0);
+    dailyMap.set(dKey, cur);
+  }
+  data.dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+  const planMap = new Map();
+  for (const t of paid) {
+    const k = t.plan || 'lainnya';
+    const cur = planMap.get(k) || { plan: k, count: 0, gross: 0, net: 0 };
+    cur.count += 1;
+    cur.gross += t.amount;
+    cur.net += t.net;
+    planMap.set(k, cur);
+  }
+  data.byPlan = Array.from(planMap.values()).sort((a, b) => b.gross - a.gross);
+}
+
+let historyRunId = 0;
+async function loadRemainingHistory(initialCursor) {
+  const myRun = ++historyRunId;
+  let cursor = initialCursor;
+  const seen = new Set((state.data?.transactions || []).map((t) => t.id || t.detailId));
+
+  for (let page = 0; page < 14 && cursor; page++) {
+    if (myRun !== historyRunId || !state.data) return;
+    try {
+      const res = await fetch(`/api/mayar-balance?txPage=${encodeURIComponent(cursor)}`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const body = await res.json();
+      if (myRun !== historyRunId || !state.data) return;
+      let added = 0;
+      for (const r of (body.rows || [])) {
+        const key = r.id || r.detailId;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        state.data.transactions.push(r);
+        added++;
+      }
+      if (added > 0) {
+        state.data.transactions.sort((a, b) => b.createdAt - a.createdAt);
+        recomputeAggregates(state.data);
+        renderKpis(state.data);
+        renderChart(state.data);
+        renderPlans(state.data);
+        renderTable();
+      }
+      cursor = body.hasMore && added > 0 ? body.nextCursor : null;
+    } catch {
+      return;
+    }
+  }
+}
+
 async function loadOverview(force = false) {
   setLoading(true);
   try {
     const res = await fetch(`/api/mayar-balance?dashboard=1${force ? '&force=1' : ''}`, { credentials: 'same-origin' });
     if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const rawText = await res.text();
+    let data = null;
+    try { data = JSON.parse(rawText); } catch {}
+    if (!res.ok) throw new Error((data && data.error) || `HTTP ${res.status}${rawText ? ' — ' + rawText.slice(0, 120) : ''}`);
+    if (!data) throw new Error('Respon server bukan JSON yang valid.');
 
     const currentPaid = data.transactions.filter((t) => t.status === 'paid');
     const currentPaidIds = new Set(currentPaid.map((t) => t.detailId));
@@ -685,6 +773,9 @@ async function loadOverview(force = false) {
     renderPlans(data);
     renderTable();
     renderOpenRouter(data);
+    if (data.pagination && data.pagination.hasMorePaid && data.pagination.nextPaidCursor) {
+      loadRemainingHistory(data.pagination.nextPaidCursor);
+    }
   } catch (err) {
     el('live-dot').classList.add('error');
     el('error-text').textContent = `Gagal memuat data Mayar: ${err.message}`;
