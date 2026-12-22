@@ -6,7 +6,7 @@
 // - "/dar/mayar" is Daru's live Mayar & OpenRouter revenue dashboard (same session cookie).
 // - "/mayar" redirects to "/dar/mayar"; "/mayar-app*" is gated behind the session cookie.
 export const config = {
-  matcher: ['/', '/index', '/index.html', '/dar', '/dar/mayar', '/mayar', '/mayar-app', '/mayar-app/:path*'],
+  matcher: ['/', '/index', '/index.html', '/dar', '/dar/mayar', '/mayar', '/mayar-page', '/mayar-page.html', '/mayar-app', '/mayar-app/:path*'],
 };
 
 const COOKIE_NAME = 'dar_admin';
@@ -55,11 +55,11 @@ export default async function middleware(request) {
   const { pathname, search, searchParams } = new URL(request.url);
   // Home Screen apps installed before the move still start at "/?source=pwa".
   if (pathname === '/' && searchParams.get('source') !== 'pwa') return rewriteTo(request, '/landing');
-  if (pathname === '/mayar' || pathname === '/mayar-app' || pathname === '/mayar-app/index' || pathname === '/mayar-app/index.html') {
+  if (pathname === '/mayar' || pathname === '/mayar-page' || pathname === '/mayar-page.html' || pathname === '/mayar-app' || pathname === '/mayar-app/index' || pathname === '/mayar-app/index.html') {
     return new Response(null, { status: 307, headers: { Location: new URL(`/dar/mayar${search}`, request.url).toString(), 'Cache-Control': 'no-store' } });
   }
   if (pathname === '/dar/mayar') {
-    return rewriteTo(request, (await hasValidSession(request)) ? '/mayar-app/index.html' : '/admin-login');
+    return rewriteTo(request, (await hasValidSession(request)) ? '/mayar-page' : '/admin-login');
   }
   if (pathname.startsWith('/mayar-app/')) {
     if (!(await hasValidSession(request))) {
