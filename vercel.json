@@ -21,6 +21,9 @@
     "api/assistant.js": {
       "maxDuration": 60
     },
+    "api/mayar-dashboard.js": {
+      "maxDuration": 30
+    },
     "api/workspace.js": {
       "includeFiles": "{index.html,admin-login.html}"
     },

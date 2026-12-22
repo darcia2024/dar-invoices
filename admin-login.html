@@ -88,7 +88,8 @@
                     credentials: 'same-origin',
                 });
                 if (response.ok) {
-                    window.location.replace('/dar');
+                    const dest = window.location.pathname === '/dar/mayar' ? '/dar/mayar' : '/dar';
+                    window.location.replace(dest);
                     return;
                 }
                 const data = await response.json().catch(() => ({}));

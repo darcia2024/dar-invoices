@@ -1,0 +1,461 @@
+// Protected Mayar Revenue + OpenRouter Expense dashboard API for /dar/mayar ONLY.
+// Requires valid `dar_admin` session cookie (same PIN auth as /dar).
+// Reads MAYAR_API_KEY from Vercel env; stores OpenRouter expenses in Upstash Redis.
+// Zero financial secrets or personal receipts are committed to the repo.
+const { hasValidSession, requestWorkspace, redisCommand } = require("./_session");
+
+const OPENROUTER_REDIS_KEY = "dar-invoices:openrouter-expenses";
+const OVERVIEW_TTL_MS = 20 * 1000;
+const DETAIL_CONCURRENCY = 4;
+
+const detailCache = new Map();
+let overviewCache = { ts: 0, payload: null };
+
+function num(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function calcFee(rawFee) {
+  if (Array.isArray(rawFee)) {
+    return rawFee.reduce((sum, entry) => sum + num(entry && (entry.debit ?? entry.amount), 0), 0);
+  }
+  return num(rawFee, 0);
+}
+
+function toWibDateKey(ms) {
+  return new Date(num(ms, Date.now()) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function parseExtraData(raw) {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+async function mayarFetch(endpoint, key) {
+  const res = await fetch(`https://api.mayar.id${endpoint}`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    const err = new Error(`Mayar API ${res.status} (${endpoint}): ${text.slice(0, 160)}`);
+    err.statusCode = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+async function fetchAllPages(baseEndpoint, key, maxPages = 8) {
+  const items = [];
+  const seenIds = new Set();
+  let startingAfter = null;
+  let total = null;
+  let hasMore = true;
+
+  for (let page = 0; page < maxPages && hasMore; page++) {
+    const sep = baseEndpoint.includes("?") ? "&" : "?";
+    const url = `${baseEndpoint}${sep}limit=50${startingAfter ? `&startingAfter=${encodeURIComponent(startingAfter)}` : ""}`;
+    const json = await mayarFetch(url, key);
+    if (typeof json.total === "number") total = json.total;
+    const batch = Array.isArray(json.data) ? json.data : [];
+    let added = 0;
+    for (const row of batch) {
+      const k = row.id || row.paymentLinkTransactionId || row.transactionId;
+      if (k && seenIds.has(k)) continue;
+      if (k) seenIds.add(k);
+      items.push(row);
+      added++;
+    }
+    hasMore = Boolean(json.hasMore) && Boolean(json.nextStartingAfter) && batch.length > 0 && added > 0;
+    startingAfter = json.nextStartingAfter || null;
+  }
+
+  return { items, total };
+}
+
+async function enrichRecentDetails(paidItems, key, limitCount = 50) {
+  const targets = paidItems
+    .slice(0, limitCount)
+    .map((tx) => tx.paymentLinkTransactionId || tx.transactionId)
+    .filter((id) => id && !detailCache.has(id));
+
+  for (let i = 0; i < targets.length; i += DETAIL_CONCURRENCY) {
+    const chunk = targets.slice(i, i + DETAIL_CONCURRENCY);
+    await Promise.allSettled(
+      chunk.map(async (id) => {
+        try {
+          const json = await mayarFetch(`/hl/v2/transactions/${encodeURIComponent(id)}`, key);
+          const d = json && json.data;
+          if (!d) return;
+          const extra = parseExtraData(d.extraData);
+          detailCache.set(id, {
+            invoiceCode: d.invoiceCode || null,
+            plan: (extra && extra.plan) || null,
+            checkoutId: (extra && extra.checkoutId) || null,
+            orderCreatedAt: num(d.createdAt, 0) || null,
+            updatedAt: num(d.updatedAt, 0) || null,
+            paymentMethod: d.paymentMethod || null,
+            paymentLink: d.paymentLink || null,
+            extraData: extra,
+          });
+        } catch {
+          // Keep list row usable if detail call rate-limits or fails.
+        }
+      })
+    );
+  }
+}
+
+async function readOpenRouterStore() {
+  try {
+    const raw = await redisCommand(["GET", OPENROUTER_REDIS_KEY]);
+    if (!raw) return { syncedAt: null, source: "redis", items: [] };
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const items = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+    items.sort((a, b) => num(b.ts, 0) - num(a.ts, 0));
+    return { syncedAt: parsed.syncedAt || null, source: "redis", items };
+  } catch (e) {
+    console.error("openrouter redis read failed:", e.message);
+    return { syncedAt: null, source: "unavailable", items: [] };
+  }
+}
+
+async function saveOpenRouterStore(store) {
+  await redisCommand(["SET", OPENROUTER_REDIS_KEY, JSON.stringify(store)]);
+}
+
+function normalizePaidTx(tx) {
+  const detailId = tx.paymentLinkTransactionId || tx.transactionId || tx.id;
+  const cached = detailCache.get(detailId) || {};
+  const amount = Math.round(num(tx.amount, 0));
+  const fee = Math.round(calcFee(tx.fee));
+  const credit = Math.round(num(tx.credit, amount));
+  const net = credit - fee;
+  const rawStatus = String(tx.status || "paid").toLowerCase();
+
+  return {
+    id: tx.id,
+    detailId,
+    status: "paid",
+    rawStatus,
+    settled: rawStatus === "settled",
+    createdAt: num(tx.createdAt, 0),
+    orderCreatedAt: num(cached.orderCreatedAt, 0) || null,
+    updatedAt: num(cached.updatedAt, num(tx.createdAt, 0)),
+    dateWib: toWibDateKey(tx.createdAt || Date.now()),
+    amount,
+    fee,
+    net,
+    paymentMethod: String(cached.paymentMethod || tx.paymentMethod || "-").toUpperCase(),
+    invoiceCode: cached.invoiceCode || "-",
+    plan: cached.plan || null,
+    email: (tx.customer && tx.customer.email) || "-",
+    customerName: (tx.customer && tx.customer.name) || "-",
+    linkName: (tx.paymentLink && tx.paymentLink.name) || "-",
+    paymentUrl: null,
+  };
+}
+
+function normalizeUnpaidTx(tx) {
+  return {
+    id: tx.id,
+    detailId: tx.id,
+    status: "unpaid",
+    rawStatus: tx.status || "active",
+    createdAt: num(tx.createdAt, 0),
+    orderCreatedAt: null,
+    updatedAt: num(tx.createdAt, 0),
+    dateWib: toWibDateKey(tx.createdAt || Date.now()),
+    amount: Math.round(num(tx.amount, 0)),
+    fee: 0,
+    net: 0,
+    paymentMethod: "-",
+    invoiceCode: "-",
+    plan: null,
+    email: (tx.customer && tx.customer.email) || "-",
+    customerName: (tx.customer && tx.customer.name) || "-",
+    linkName: (tx.paymentLink && tx.paymentLink.name) || "-",
+    paymentUrl: tx.paymentUrl || null,
+  };
+}
+
+async function buildOverview(key, force = false) {
+  const now = Date.now();
+  if (!force && overviewCache.payload && now - overviewCache.ts < OVERVIEW_TTL_MS) {
+    return overviewCache.payload;
+  }
+
+  let balancesRes;
+  let dailyRes;
+  let paidRes;
+  let unpaidRes;
+  try {
+    [balancesRes, dailyRes, paidRes, unpaidRes] = await Promise.all([
+      mayarFetch("/hl/v2/balances", key),
+      mayarFetch("/hl/v2/transactions/daily", key),
+      fetchAllPages("/hl/v2/transactions", key, 8),
+      fetchAllPages("/hl/v2/transactions/unpaid", key, 2),
+    ]);
+  } catch (err) {
+    if (overviewCache.payload && (err.statusCode === 429 || /429/.test(err.message))) {
+      return { ...overviewCache.payload, rateLimited: true };
+    }
+    throw err;
+  }
+
+  const rawPaid = paidRes.items.filter((t) => {
+    const st = String(t.status || "").toLowerCase();
+    return st === "paid" || st === "settled";
+  });
+  rawPaid.sort((a, b) => num(b.createdAt, 0) - num(a.createdAt, 0));
+
+  await enrichRecentDetails(rawPaid, key, 50);
+
+  const paid = rawPaid.map(normalizePaidTx);
+  const unpaid = unpaidRes.items.map(normalizeUnpaidTx).sort((a, b) => b.createdAt - a.createdAt);
+
+  const todayWib = toWibDateKey(now);
+  const todayPaid = paid.filter((t) => t.dateWib === todayWib);
+  const todayGross = todayPaid.reduce((s, t) => s + t.amount, 0);
+  const todayFee = todayPaid.reduce((s, t) => s + t.fee, 0);
+  const todayNet = todayPaid.reduce((s, t) => s + t.net, 0);
+
+  const allGross = paid.reduce((s, t) => s + t.amount, 0);
+  const allFee = paid.reduce((s, t) => s + t.fee, 0);
+  const allNet = paid.reduce((s, t) => s + t.net, 0);
+  const unpaidPotential = unpaid.reduce((s, t) => s + t.amount, 0);
+
+  const dailyMap = new Map();
+  for (const t of paid) {
+    const cur = dailyMap.get(t.dateWib) || { date: t.dateWib, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.gross += t.amount;
+    cur.net += t.net;
+    cur.fee += t.fee;
+    cur.count += 1;
+    dailyMap.set(t.dateWib, cur);
+  }
+
+  const orStore = await readOpenRouterStore();
+  const orItems = orStore.items;
+  const monthKey = todayWib.slice(0, 7);
+  let orTotalIdr = 0;
+  let orTotalUsd = 0;
+  let orMonthIdr = 0;
+  let orMonthUsd = 0;
+  let orMonthCount = 0;
+  let orTodayIdr = 0;
+  let orTodayUsd = 0;
+
+  for (const item of orItems) {
+    const idr = Math.round(num(item.idr, 0));
+    const usd = num(item.usd, 0);
+    const dKey = item.dateWib || toWibDateKey(item.ts || now);
+    orTotalIdr += idr;
+    orTotalUsd += usd;
+    if (dKey.startsWith(monthKey)) {
+      orMonthIdr += idr;
+      orMonthUsd += usd;
+      orMonthCount += 1;
+    }
+    if (dKey === todayWib) {
+      orTodayIdr += idr;
+      orTodayUsd += usd;
+    }
+    const cur = dailyMap.get(dKey) || { date: dKey, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.openrouterIdr += idr;
+    cur.openrouterUsd += usd;
+    dailyMap.set(dKey, cur);
+  }
+
+  const dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+  const planMap = new Map();
+  for (const t of paid) {
+    const k = t.plan || "lainnya";
+    const cur = planMap.get(k) || { plan: k, count: 0, gross: 0, net: 0 };
+    cur.count += 1;
+    cur.gross += t.amount;
+    cur.net += t.net;
+    planMap.set(k, cur);
+  }
+  const byPlan = Array.from(planMap.values()).sort((a, b) => b.gross - a.gross);
+
+  const bd = Array.isArray(balancesRes && balancesRes.data) ? balancesRes.data[0] || {} : (balancesRes && balancesRes.data) || {};
+  const payload = {
+    fetchedAt: new Date(now).toISOString(),
+    environment: "production",
+    todayWib,
+    balance: {
+      active: Math.round(num(bd.balanceActive, 0)),
+      pending: Math.round(num(bd.balancePending, 0)),
+      total: Math.round(num(bd.balance, num(bd.balanceActive, 0) + num(bd.balancePending, 0))),
+    },
+    dailyApi: {
+      date: (dailyRes && dailyRes.data && dailyRes.data.date) || todayWib,
+      tpvCount: Math.round(num(dailyRes && dailyRes.data && dailyRes.data.tpvCount, todayGross)),
+      trxCount: Math.round(num(dailyRes && dailyRes.data && dailyRes.data.trxCount, todayPaid.length)),
+    },
+    summary: {
+      todayGross,
+      todayFee,
+      todayNet,
+      todayCount: todayPaid.length,
+      allGross,
+      allFee,
+      allNet,
+      allPaidCount: paid.length,
+      totalRecordsFromApi: paidRes.total,
+      unpaidCount: unpaid.length,
+      unpaidPotential,
+      profitAllNet: allNet - orTotalIdr,
+    },
+    openrouter: {
+      syncedAt: orStore.syncedAt,
+      source: orStore.source,
+      count: orItems.length,
+      exactCount: orItems.filter((i) => i.idrExact).length,
+      totalIdr: orTotalIdr,
+      totalUsd: Number(orTotalUsd.toFixed(2)),
+      monthKey,
+      monthCount: orMonthCount,
+      monthIdr: orMonthIdr,
+      monthUsd: Number(orMonthUsd.toFixed(2)),
+      todayIdr: orTodayIdr,
+      todayUsd: Number(orTodayUsd.toFixed(2)),
+      items: orItems,
+    },
+    dailySeries,
+    byPlan,
+    transactions: [...paid, ...unpaid].sort((a, b) => b.createdAt - a.createdAt),
+  };
+
+  overviewCache = { ts: now, payload };
+  return payload;
+}
+
+function readBody(req) {
+  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (c) => {
+      raw += c;
+      if (raw.length > 500000) reject(new Error("Body terlalu besar"));
+    });
+    req.on("end", () => {
+      try { resolve(JSON.parse(raw || "{}")); } catch { reject(new Error("JSON tidak valid")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sanitizeOrEntry(raw) {
+  const idr = Math.round(num(raw && raw.idr, 0));
+  if (idr <= 0) return null;
+  const ts = raw.ts ? num(raw.ts, 0) : (raw.date ? Date.parse(raw.date) : Date.now());
+  if (!Number.isFinite(ts) || ts <= 0) return null;
+  const usd = num(raw.usd, 0);
+  const id = String(raw.id || `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`).slice(0, 80);
+  return {
+    id,
+    receiptNo: String(raw.receiptNo || "-").trim().slice(0, 40) || "-",
+    ts,
+    dateWib: raw.dateWib || toWibDateKey(ts),
+    usd: usd > 0 ? Number(usd.toFixed(2)) : 0,
+    idr,
+    idrExact: raw.idrExact !== false,
+    card: String(raw.card || "Manual").trim().slice(0, 40) || "Manual",
+    source: String(raw.source || "manual").trim().slice(0, 24) || "manual",
+    note: String(raw.note || "OpenRouter Credits").trim().slice(0, 100) || "OpenRouter Credits",
+  };
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
+  let wsSlug = null;
+  try { wsSlug = requestWorkspace(req); } catch { wsSlug = "?"; }
+  if (wsSlug) return res.status(404).json({ error: "Not found" });
+  if (!hasValidSession(req, null)) return res.status(401).json({ error: "Unauthorized" });
+
+  const key = process.env.MAYAR_API_KEY;
+  if (!key) return res.status(503).json({ error: "MAYAR_API_KEY belum diatur di Vercel.", needsKey: true });
+
+  try {
+    if (req.method === "GET") {
+      const txId = req.query && req.query.txId ? String(req.query.txId) : "";
+      if (txId) {
+        if (!/^[a-zA-Z0-9-]{4,80}$/.test(txId)) return res.status(400).json({ error: "ID transaksi tidak valid." });
+        const cached = detailCache.get(txId);
+        if (cached && cached.invoiceCode) {
+          return res.status(200).json({
+            id: txId,
+            invoiceCode: cached.invoiceCode,
+            createdAt: cached.orderCreatedAt,
+            updatedAt: cached.updatedAt,
+            paymentMethod: cached.paymentMethod,
+            extraData: cached.extraData,
+            paymentLink: cached.paymentLink || null,
+            fromCache: true,
+          });
+        }
+        const json = await mayarFetch(`/hl/v2/transactions/${encodeURIComponent(txId)}`, key);
+        return res.status(200).json((json && json.data) || {});
+      }
+
+      const force = req.query && req.query.force === "1";
+      const data = await buildOverview(key, force);
+      return res.status(200).json(data);
+    }
+
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      const store = await readOpenRouterStore();
+
+      // Batch import (for uploading local openrouter-expenses.json directly to Redis)
+      if (Array.isArray(body.items)) {
+        const byId = new Map(store.items.map((i) => [i.id, i]));
+        let added = 0;
+        for (const raw of body.items) {
+          const clean = sanitizeOrEntry(raw);
+          if (!clean) continue;
+          if (!byId.has(clean.id)) added++;
+          byId.set(clean.id, clean);
+        }
+        store.items = Array.from(byId.values()).sort((a, b) => num(b.ts, 0) - num(a.ts, 0));
+        store.syncedAt = new Date().toISOString();
+        await saveOpenRouterStore(store);
+        overviewCache = { ts: 0, payload: null };
+        return res.status(200).json({ ok: true, added, total: store.items.length });
+      }
+
+      const entry = sanitizeOrEntry(body);
+      if (!entry) return res.status(400).json({ error: "Nominal IDR wajib lebih dari 0." });
+      store.items.unshift(entry);
+      store.syncedAt = new Date().toISOString();
+      await saveOpenRouterStore(store);
+      overviewCache = { ts: 0, payload: null };
+      return res.status(201).json(entry);
+    }
+
+    if (req.method === "DELETE") {
+      const id = req.query && req.query.id ? String(req.query.id) : "";
+      if (!id) return res.status(400).json({ error: "ID catatan diperlukan." });
+      const store = await readOpenRouterStore();
+      const next = store.items.filter((i) => i.id !== id);
+      if (next.length === store.items.length) return res.status(404).json({ error: "Catatan tidak ditemukan." });
+      store.items = next;
+      store.syncedAt = new Date().toISOString();
+      await saveOpenRouterStore(store);
+      overviewCache = { ts: 0, payload: null };
+      return res.status(200).json({ ok: true, id });
+    }
+
+    res.setHeader("Allow", "GET, POST, DELETE");
+    return res.status(405).json({ error: "Method not allowed" });
+  } catch (err) {
+    console.error("mayar-dashboard error:", err.message);
+    return res.status(err.statusCode === 429 ? 429 : 502).json({ error: err.message || "Gagal memuat data Mayar." });
+  }
+};

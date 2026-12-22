@@ -1,0 +1,824 @@
+const REFRESH_INTERVAL_SEC = 30;
+
+const state = {
+  data: null,
+  chartDays: 7,
+  statusFilter: 'paid',
+  rangeFilter: '7d',
+  search: '',
+  orShowAll: false,
+  soundEnabled: localStorage.getItem('mayar_sound') === '1',
+  seenPaidIds: null,
+  countdown: REFRESH_INTERVAL_SEC,
+  loading: false,
+};
+
+const el = (id) => document.getElementById(id);
+
+function fmtRp(num) {
+  const n = Number(num || 0);
+  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+}
+
+function fmtDateTimeWib(ms) {
+  if (!ms) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(Number(ms)));
+}
+
+function fmtTimeOnlyWib(ms) {
+  if (!ms) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(Number(ms))).replace(/\./g, ':') + ' WIB';
+}
+
+function fmtDayDateWib(ms) {
+  if (!ms) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'long',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(Number(ms)));
+}
+
+function fmtDateCompactWib(ms) {
+  if (!ms) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(Number(ms)));
+}
+
+function fmtWeekdayWib(ms) {
+  if (!ms) return '';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'short',
+  }).format(new Date(Number(ms)));
+}
+
+function fmtRelative(ms) {
+  if (!ms) return '';
+  const diffSec = Math.floor((Date.now() - Number(ms)) / 1000);
+  if (diffSec < 0) return 'baru saja';
+  if (diffSec < 60) return `${diffSec} dtk lalu`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} jam ${diffMin % 60 ? `${diffMin % 60} mnt ` : ''}lalu`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay === 1) return `kemarin`;
+  return `${diffDay} hari lalu`;
+}
+
+function fmtDuration(startMs, endMs) {
+  if (!startMs || !endMs || endMs <= startMs) return '-';
+  const sec = Math.round((Number(endMs) - Number(startMs)) / 1000);
+  if (sec < 60) return `${sec} detik`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  if (m < 60) return `${m} mnt${s ? ` ${s} dtk` : ''}`;
+  const h = Math.floor(m / 60);
+  return `${h} jam ${m % 60} mnt`;
+}
+
+function fmtShortDate(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(new Date(y, m - 1, d));
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(message, variant = 'success') {
+  const node = document.createElement('div');
+  node.className = `toast ${variant}`;
+  node.innerHTML = message;
+  el('toast-root').appendChild(node);
+  setTimeout(() => node.remove(), 5500);
+}
+
+function playChime() {
+  if (!state.soundEnabled) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [587.33, 880];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + idx * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.14);
+      osc.stop(ctx.currentTime + idx * 0.14 + 0.36);
+    });
+  } catch {
+    // Ignore autoplay errors until user interacts.
+  }
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('mayar_theme_v2', theme);
+}
+
+function updateSoundUi() {
+  el('sound-label').textContent = state.soundEnabled ? 'Suara: Nyala' : 'Suara: Mati';
+}
+
+function setLoading(isLoading) {
+  state.loading = isLoading;
+  el('btn-refresh').disabled = isLoading;
+  el('refresh-icon').classList.toggle('spin', isLoading);
+}
+
+function removeSkeletons() {
+  document.querySelectorAll('.skeleton').forEach((n) => n.classList.remove('skeleton'));
+}
+
+function renderKpis(data) {
+  removeSkeletons();
+  el('kpi-active').textContent = fmtRp(data.balance.active);
+  el('kpi-pending').textContent = fmtRp(data.balance.pending);
+  el('kpi-total').textContent = fmtRp(data.balance.total);
+
+  el('kpi-today-date').textContent = fmtShortDate(data.todayWib);
+  el('kpi-today').textContent = fmtRp(data.summary.todayGross);
+  el('kpi-today-foot').textContent =
+    `${data.summary.todayCount} transaksi lunas · Net ${fmtRp(data.summary.todayNet)}`;
+
+  el('kpi-all').textContent = fmtRp(data.summary.allGross);
+  el('kpi-all-foot').textContent =
+    `${data.summary.allPaidCount} lunas · Fee ${fmtRp(data.summary.allFee)} · Net ${fmtRp(data.summary.allNet)}`;
+
+  const or = data.openrouter || { count: 0, totalIdr: 0, totalUsd: 0, monthCount: 0, monthIdr: 0, monthUsd: 0, exactCount: 0 };
+  el('kpi-or').textContent = fmtRp(or.totalIdr);
+  el('kpi-or-badge').textContent = `$${Number(or.totalUsd || 0).toFixed(2)}`;
+  el('kpi-or-foot').textContent = `${or.count} top-up · Bulan ini ${fmtRp(or.monthIdr)} ($${Number(or.monthUsd || 0).toFixed(2)})`;
+
+  el('kpi-profit').textContent = fmtRp(data.summary.profitAllNet ?? (data.summary.allNet - or.totalIdr));
+  const margin = data.summary.allNet > 0
+    ? Math.round(((data.summary.allNet - or.totalIdr) / data.summary.allNet) * 100)
+    : 0;
+  el('kpi-profit-foot').textContent = `Margin bersih ${margin}% setelah fee & AI`;
+
+  el('unpaid-pill').textContent =
+    `${data.summary.unpaidCount} belum bayar (${fmtRp(data.summary.unpaidPotential)})`;
+
+  const syncStr = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(data.fetchedAt));
+  el('sync-meta').textContent = `${data.environment.toUpperCase()} · Terakhir sinkron ${syncStr} WIB`;
+  el('live-dot').classList.remove('error');
+}
+
+function buildDateWindow(days, todayWib) {
+  const [y, m, d] = todayWib.split('-').map(Number);
+  const base = Date.UTC(y, m - 1, d);
+  const list = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const dt = new Date(base - i * 86400000);
+    list.push(dt.toISOString().slice(0, 10));
+  }
+  return list;
+}
+
+function renderChart(data) {
+  const wrap = el('chart-wrap');
+  const tooltip = el('chart-tooltip');
+  const dates = buildDateWindow(state.chartDays, data.todayWib);
+  const byDate = new Map(data.dailySeries.map((r) => [r.date, r]));
+  const rows = dates.map((d) => byDate.get(d) || { date: d, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 });
+  const maxVal = Math.max(...rows.map((r) => Math.max(r.gross, r.openrouterIdr || 0)), 10000);
+
+  const W = Math.max(420, Math.round(wrap.clientWidth || 760));
+  const H = 220;
+  const padL = 62;
+  const padR = 14;
+  const padT = 16;
+  const padB = 30;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const step = plotW / rows.length;
+  const groupW = Math.max(10, Math.min(44, step * 0.7));
+  const revW = Math.max(5, Math.round(groupW * 0.6));
+  const expW = Math.max(4, groupW - revW - 2);
+
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((frac) => {
+    const y = padT + plotH * (1 - frac);
+    const labelVal = Math.round((maxVal * frac) / 1000);
+    const label = frac === 0 ? '0' : `${labelVal.toLocaleString('id-ID')}rb`;
+    return `
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="chart-grid" />
+      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="chart-label">${label}</text>
+    `;
+  }).join('');
+
+  const bars = rows.map((r, i) => {
+    const revH = Math.max(r.gross > 0 ? 4 : 2, (r.gross / maxVal) * plotH);
+    const expVal = r.openrouterIdr || 0;
+    const expH = expVal > 0 ? Math.max(4, (expVal / maxVal) * plotH) : 0;
+    const gx = padL + i * step + (step - groupW) / 2;
+    const ry = padT + plotH - revH;
+    const ex = gx + revW + 2;
+    const ey = padT + plotH - expH;
+    const stride = Math.ceil(rows.length / 8);
+    const isLast = i === rows.length - 1;
+    const tooCloseToLast = !isLast && rows.length - 1 - i < Math.max(2, Math.floor(stride / 1.5));
+    const showLabel = rows.length <= 10 || isLast || (i % stride === 0 && !tooCloseToLast);
+    const lbl = showLabel
+      ? `<text x="${gx + groupW / 2}" y="${H - 10}" text-anchor="middle" class="chart-label">${escapeHtml(fmtShortDate(r.date))}</text>`
+      : '';
+    const expRect = expH > 0
+      ? `<rect x="${ex}" y="${ey}" width="${expW}" height="${expH}" rx="2" class="chart-bar expense"
+          data-date="${escapeHtml(r.date)}" data-gross="${r.gross}" data-net="${r.net}" data-count="${r.count}" data-or="${expVal}" data-orusd="${r.openrouterUsd || 0}" />`
+      : '';
+    return `
+      <g>
+        <rect x="${gx}" y="${ry}" width="${revW}" height="${revH}" rx="3"
+          class="chart-bar ${r.gross > 0 ? 'has-value' : ''}"
+          data-date="${escapeHtml(r.date)}"
+          data-gross="${r.gross}"
+          data-net="${r.net}"
+          data-count="${r.count}"
+          data-or="${expVal}"
+          data-orusd="${r.openrouterUsd || 0}" />
+        ${expRect}
+        ${lbl}
+      </g>
+    `;
+  }).join('');
+
+  const defs = `
+    <defs>
+      <linearGradient id="mayarBarGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0c54ec" />
+        <stop offset="100%" stop-color="#3b7bff" />
+      </linearGradient>
+    </defs>
+  `;
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${defs}${gridLines}${bars}</svg>`;
+
+  wrap.querySelectorAll('.chart-bar').forEach((bar) => {
+    bar.addEventListener('mouseenter', (ev) => {
+      const d = bar.getAttribute('data-date');
+      const gross = Number(bar.getAttribute('data-gross'));
+      const net = Number(bar.getAttribute('data-net'));
+      const count = Number(bar.getAttribute('data-count'));
+      const orIdr = Number(bar.getAttribute('data-or') || 0);
+      const orUsd = Number(bar.getAttribute('data-orusd') || 0);
+      tooltip.innerHTML = `
+        <strong>${escapeHtml(fmtShortDate(d))} (${escapeHtml(d)})</strong>
+        <div>Mayar Kotor: <span class="mono">${fmtRp(gross)}</span></div>
+        <div>Mayar Net: <span class="mono">${fmtRp(net)}</span> (${count} trx)</div>
+        ${orIdr > 0 ? `<div style="color:var(--pink)">OpenRouter: <span class="mono">${fmtRp(orIdr)}</span> ($${orUsd.toFixed(2)})</div>` : ''}
+      `;
+      tooltip.classList.remove('hidden');
+      moveTooltip(ev);
+    });
+    bar.addEventListener('mousemove', moveTooltip);
+    bar.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+  });
+}
+
+function moveTooltip(ev) {
+  const tooltip = el('chart-tooltip');
+  const pad = 14;
+  let x = ev.clientX + pad;
+  let y = ev.clientY - 12;
+  if (x + 190 > window.innerWidth) x = ev.clientX - 190;
+  if (y < 10) y = ev.clientY + pad;
+  tooltip.style.left = `${x}px`;
+  tooltip.style.top = `${y}px`;
+}
+
+function renderPlans(data) {
+  const container = el('plan-list');
+  if (!data.byPlan.length) {
+    container.innerHTML = '<div class="chart-empty">Belum ada data paket.</div>';
+    return;
+  }
+  const maxGross = Math.max(...data.byPlan.map((p) => p.gross), 1);
+  container.innerHTML = data.byPlan.map((p) => {
+    const pct = Math.max(4, Math.round((p.gross / maxGross) * 100));
+    const label = p.plan === 'lainnya' ? 'Lainnya / Tanpa Label' : p.plan;
+    return `
+      <div class="plan-row">
+        <div class="plan-row-top">
+          <span class="plan-name">${escapeHtml(label)}</span>
+          <span class="mono">${fmtRp(p.gross)}</span>
+        </div>
+        <div class="plan-bar-track">
+          <div class="plan-bar-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="plan-meta">${p.count} transaksi lunas · Net ${fmtRp(p.net)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getFilteredTransactions() {
+  if (!state.data) return [];
+  const q = state.search.trim().toLowerCase();
+  const todayKey = state.data.todayWib;
+  const [y, m, d] = todayKey.split('-').map(Number);
+  const todayUtc = Date.UTC(y, m - 1, d);
+
+  return state.data.transactions.filter((tx) => {
+    if (state.statusFilter !== 'all' && tx.status !== state.statusFilter) return false;
+
+    if (state.rangeFilter === 'today' && tx.dateWib !== todayKey) return false;
+    if (state.rangeFilter === '7d') {
+      const minDate = new Date(todayUtc - 6 * 86400000).toISOString().slice(0, 10);
+      if (tx.dateWib < minDate) return false;
+    }
+    if (state.rangeFilter === '30d') {
+      const minDate = new Date(todayUtc - 29 * 86400000).toISOString().slice(0, 10);
+      if (tx.dateWib < minDate) return false;
+    }
+
+    if (q) {
+      const hay = `${tx.email} ${tx.invoiceCode} ${tx.plan || ''} ${tx.customerName} ${tx.paymentMethod}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderTable() {
+  const rows = getFilteredTransactions();
+  const tbody = el('tx-tbody');
+  el('table-count').textContent = `Menampilkan ${rows.length} transaksi`;
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="table-empty">Tidak ada transaksi yang cocok dengan filter ini.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((tx) => {
+    const statusPill = tx.status === 'paid'
+      ? (tx.settled
+        ? '<span class="pill pill-blue" title="Sudah cair ke saldo aktif">Settled</span>'
+        : '<span class="pill pill-emerald" title="Lunas, menunggu settlement">Lunas</span>')
+      : '<span class="pill pill-pink">Belum Bayar</span>';
+    const planLabel = tx.plan
+      ? `<span class="pill pill-muted">${escapeHtml(tx.plan)}</span>`
+      : '<span class="muted-sm">-</span>';
+    const payLinkBtn = tx.paymentUrl
+      ? `<a class="btn btn-xs" href="${escapeHtml(tx.paymentUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Link</a>`
+      : '';
+
+    const relTime = fmtRelative(tx.createdAt);
+    const weekday = fmtWeekdayWib(tx.createdAt);
+    const timeStr = fmtTimeOnlyWib(tx.createdAt);
+    const dateStr = fmtDateCompactWib(tx.createdAt);
+    const orderSub = tx.status === 'paid' && tx.orderCreatedAt && Math.abs(tx.createdAt - tx.orderCreatedAt) > 15000
+      ? `<div class="cell-order">Order ${escapeHtml(fmtTimeOnlyWib(tx.orderCreatedAt).replace(' WIB', ''))} · ${escapeHtml(relTime)}</div>`
+      : `<div class="cell-order">${escapeHtml(relTime)}</div>`;
+
+    return `
+      <tr data-id="${escapeHtml(tx.detailId)}" data-status="${tx.status}">
+        <td class="mono cell-time-col">
+          <div class="cell-time-main">${escapeHtml(timeStr)}</div>
+          <div class="cell-time-date">${escapeHtml(`${weekday}, ${dateStr}`)}</div>
+          ${orderSub}
+        </td>
+        <td class="mono">${escapeHtml(tx.invoiceCode)}</td>
+        <td>
+          <div class="cell-email">${escapeHtml(tx.email)}</div>
+          <div class="cell-sub" title="${escapeHtml(tx.customerName)}">${escapeHtml(tx.customerName)}</div>
+        </td>
+        <td>${planLabel}</td>
+        <td>${escapeHtml(tx.paymentMethod)}</td>
+        <td>${statusPill}</td>
+        <td class="num mono">${fmtRp(tx.amount)}</td>
+        <td class="num mono ${tx.status === 'paid' ? 'cell-net' : ''}">${tx.status === 'paid' ? fmtRp(tx.net) : '-'}</td>
+        <td class="actions-col">
+          <span class="row-actions">
+            <button class="btn btn-xs btn-copy" type="button" data-email="${escapeHtml(tx.email)}" onclick="event.stopPropagation()">Copy</button>
+            ${payLinkBtn}
+          </span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.btn-copy').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const email = btn.getAttribute('data-email');
+      try {
+        await navigator.clipboard.writeText(email);
+        toast(`Email disalin: <strong>${escapeHtml(email)}</strong>`, 'info');
+      } catch {
+        toast('Gagal menyalin email.', 'info');
+      }
+    });
+  });
+
+  tbody.querySelectorAll('tr[data-id]').forEach((tr) => {
+    tr.addEventListener('click', () => {
+      const tx = rows.find((r) => r.detailId === tr.getAttribute('data-id'));
+      if (tx) openDrawer(tx);
+    });
+  });
+}
+
+async function openDrawer(tx) {
+  el('drawer-backdrop').classList.remove('hidden');
+  el('detail-drawer').classList.remove('hidden');
+  el('drawer-title').textContent = tx.status === 'paid' ? 'Transaksi Lunas' : 'Menunggu Pembayaran';
+  el('drawer-sub').textContent = tx.invoiceCode !== '-' ? tx.invoiceCode : tx.detailId;
+
+  const payMs = tx.updatedAt || tx.createdAt;
+  const orderMs = tx.orderCreatedAt || null;
+  const baseRows = [
+    ['Email Pembeli', tx.email],
+    ['Paket Tercatat', tx.customerName],
+    ['Plan (extraData)', tx.plan || '-'],
+    ['Status', tx.status === 'paid' ? (tx.settled ? 'Settled (Sudah Cair)' : 'Lunas (Menunggu Settlement)') : `Belum Bayar (${tx.rawStatus})`],
+    ['Hari & Tanggal', fmtDayDateWib(tx.createdAt)],
+    ['Jam ' + (tx.status === 'paid' ? 'Masuk / Lunas' : 'Order Dibuat'), `${fmtTimeOnlyWib(tx.createdAt)} (${fmtRelative(tx.createdAt)})`],
+    ...(tx.status === 'paid' && orderMs ? [
+      ['Jam Order Dibuat', fmtTimeOnlyWib(orderMs)],
+      ['Durasi Bayar', fmtDuration(orderMs, payMs)],
+    ] : []),
+    ['Metode', tx.paymentMethod],
+    ['Nominal Kotor', fmtRp(tx.amount)],
+    ['Biaya Mayar (Fee)', tx.status === 'paid' ? fmtRp(tx.fee) : '-'],
+    ['Net Diterima', tx.status === 'paid' ? fmtRp(tx.net) : '-'],
+  ];
+
+  const renderKv = (pairs, extraHtml = '') => {
+    el('drawer-body').innerHTML = `
+      <div class="kv-list">
+        ${pairs.map(([k, v]) => `<div class="kv-row"><span class="kv-k">${escapeHtml(k)}</span><span class="kv-v mono">${escapeHtml(v)}</span></div>`).join('')}
+      </div>
+      ${extraHtml}
+    `;
+  };
+
+  const payBtn = tx.paymentUrl
+    ? `<a class="btn btn-primary" href="${escapeHtml(tx.paymentUrl)}" target="_blank" rel="noopener noreferrer">Buka Link Pembayaran</a>`
+    : '';
+  renderKv(baseRows, payBtn);
+
+  if (tx.status === 'paid' && tx.detailId) {
+    try {
+      const res = await fetch(`/api/mayar-dashboard?txId=${encodeURIComponent(tx.detailId)}`, { credentials: 'same-origin' });
+      if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+      if (!res.ok) return;
+      const d = await res.json();
+      let extra = null;
+      try { extra = typeof d.extraData === 'string' ? JSON.parse(d.extraData) : d.extraData; } catch {}
+      const liveOrderMs = Number(d.createdAt || 0) || orderMs;
+      const livePayMs = Number(d.updatedAt || 0) || payMs;
+      const enriched = [
+        ['Email Pembeli', tx.email],
+        ['Paket Tercatat', tx.customerName],
+        ['Plan (extraData)', extra?.plan || tx.plan || '-'],
+        ['Status', tx.status === 'paid' ? (tx.settled ? 'Settled (Sudah Cair)' : 'Lunas (Menunggu Settlement)') : `Belum Bayar (${tx.rawStatus})`],
+        ['Hari & Tanggal', fmtDayDateWib(livePayMs)],
+        ['Jam Order Dibuat', liveOrderMs ? `${fmtDateCompactWib(liveOrderMs)}, ${fmtTimeOnlyWib(liveOrderMs)}` : '-'],
+        ['Jam Pembayaran Lunas', livePayMs ? `${fmtDateCompactWib(livePayMs)}, ${fmtTimeOnlyWib(livePayMs)} (${fmtRelative(livePayMs)})` : '-'],
+        ['Durasi Proses Bayar', fmtDuration(liveOrderMs, livePayMs)],
+        ['Metode', (d.paymentMethod || tx.paymentMethod || '-').toUpperCase()],
+        ['Nominal Kotor', fmtRp(tx.amount)],
+        ['Biaya Mayar (Fee)', fmtRp(tx.fee)],
+        ['Net Diterima', fmtRp(tx.net)],
+        ['Invoice Code', d.invoiceCode || tx.invoiceCode],
+        ['Checkout ID', extra?.checkoutId || '-'],
+        ['Link Mayar', d.paymentLink?.link ? `https://nemsyi.myr.id/pl/${d.paymentLink.link}` : '-'],
+      ];
+      renderKv(enriched);
+    } catch {
+      // Keep base rows visible.
+    }
+  }
+}
+
+function closeDrawer() {
+  el('drawer-backdrop').classList.add('hidden');
+  el('detail-drawer').classList.add('hidden');
+}
+
+function exportCsv() {
+  const rows = getFilteredTransactions();
+  if (!rows.length) {
+    toast('Tidak ada data untuk diekspor.', 'info');
+    return;
+  }
+  const headers = ['Hari & Tanggal', 'Jam Transaksi (WIB)', 'Jam Order (WIB)', 'Durasi Bayar', 'Invoice', 'Email', 'Plan', 'Paket Tercatat', 'Metode', 'Status', 'Nominal', 'Fee', 'Net'];
+  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    headers.join(','),
+    ...rows.map((r) => [
+      fmtDayDateWib(r.createdAt),
+      fmtTimeOnlyWib(r.createdAt),
+      r.orderCreatedAt ? fmtTimeOnlyWib(r.orderCreatedAt) : '',
+      r.orderCreatedAt ? fmtDuration(r.orderCreatedAt, r.updatedAt || r.createdAt) : '',
+      r.invoiceCode,
+      r.email,
+      r.plan || '',
+      r.customerName,
+      r.paymentMethod,
+      r.rawStatus || r.status,
+      r.amount,
+      r.fee,
+      r.net,
+    ].map(csvEsc).join(',')),
+  ];
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mayar-transaksi-${state.data?.todayWib || 'export'}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(`Berhasil ekspor ${rows.length} transaksi ke CSV.`);
+}
+
+function renderOpenRouter(data) {
+  const or = data.openrouter || { items: [], count: 0, exactCount: 0, totalIdr: 0, totalUsd: 0, monthCount: 0, monthIdr: 0, monthUsd: 0 };
+  el('or-meta').textContent = `${or.count} top-up tercatat · Total ${fmtRp(or.totalIdr)} ($${Number(or.totalUsd || 0).toFixed(2)}) · Tersimpan di cloud`;
+  el('or-month-pill').textContent = `Bulan ini (${or.monthCount}×): ${fmtRp(or.monthIdr)} ($${Number(or.monthUsd || 0).toFixed(2)})`;
+
+  const toggleBtn = el('btn-or-toggle');
+  if (or.items.length <= 8) {
+    toggleBtn.classList.add('hidden');
+  } else {
+    toggleBtn.classList.remove('hidden');
+    toggleBtn.textContent = state.orShowAll ? 'Ringkas (8 terbaru)' : `Tampilkan semua (${or.items.length})`;
+  }
+
+  const tbody = el('or-tbody');
+  if (!or.items.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Belum ada catatan pengeluaran OpenRouter.</td></tr>';
+    return;
+  }
+
+  const shown = state.orShowAll ? or.items : or.items.slice(0, 8);
+  tbody.innerHTML = shown.map((item) => {
+    const timeStr = fmtTimeOnlyWib(item.ts);
+    const dateStr = `${fmtWeekdayWib(item.ts)}, ${fmtDateCompactWib(item.ts)}`;
+    const badge = item.source === 'manual'
+      ? '<span class="pill pill-blue">Manual</span>'
+      : '<span class="pill pill-muted">Gmail</span>';
+    return `
+      <tr>
+        <td class="mono cell-time-col">
+          <div class="cell-time-main">${escapeHtml(timeStr)}</div>
+          <div class="cell-time-date">${escapeHtml(dateStr)}</div>
+          <div class="cell-order">${escapeHtml(fmtRelative(item.ts))}</div>
+        </td>
+        <td class="mono">${escapeHtml(item.receiptNo !== '-' ? `#${item.receiptNo}` : '-')}</td>
+        <td>${escapeHtml(item.card || '-')}</td>
+        <td>${escapeHtml(item.note || 'OpenRouter Credits')} ${badge}</td>
+        <td class="num mono">$${Number(item.usd || 0).toFixed(2)}</td>
+        <td class="num mono cell-expense">${fmtRp(item.idr)}</td>
+        <td class="actions-col">
+          <button class="btn btn-xs btn-or-del" type="button" data-id="${escapeHtml(item.id)}">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.btn-or-del').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id');
+      if (!confirm('Hapus catatan OpenRouter ini?')) return;
+      try {
+        const res = await fetch(`/api/mayar-dashboard?id=${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
+        if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+        if (!res.ok) throw new Error('Gagal menghapus');
+        toast('Catatan OpenRouter dihapus.', 'info');
+        loadOverview(true);
+      } catch (err) {
+        toast(`Gagal menghapus: ${escapeHtml(err.message)}`, 'info');
+      }
+    });
+  });
+}
+
+function openOrModal() {
+  const nowLocal = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  el('or-date').value = nowLocal;
+  el('or-usd').value = '';
+  el('or-idr').value = '';
+  el('or-receipt').value = '';
+  el('or-modal-backdrop').classList.remove('hidden');
+  el('or-modal').classList.remove('hidden');
+}
+
+function closeOrModal() {
+  el('or-modal-backdrop').classList.add('hidden');
+  el('or-modal').classList.add('hidden');
+}
+
+async function loadOverview(force = false) {
+  setLoading(true);
+  try {
+    const res = await fetch(`/api/mayar-dashboard${force ? '?force=1' : ''}`, { credentials: 'same-origin' });
+    if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+    const currentPaid = data.transactions.filter((t) => t.status === 'paid');
+    const currentPaidIds = new Set(currentPaid.map((t) => t.detailId));
+
+    if (state.seenPaidIds) {
+      const newcomers = currentPaid.filter((t) => !state.seenPaidIds.has(t.detailId));
+      if (newcomers.length > 0) {
+        const latest = newcomers[0];
+        toast(
+          `<strong>Pembayaran Baru (${newcomers.length})!</strong><br/>${escapeHtml(latest.email)} · <span class="mono">${fmtRp(latest.amount)}</span>`
+        );
+        playChime();
+      }
+    }
+    state.seenPaidIds = currentPaidIds;
+
+    state.data = data;
+    state.countdown = REFRESH_INTERVAL_SEC;
+    el('error-banner').classList.add('hidden');
+    renderKpis(data);
+    renderChart(data);
+    renderPlans(data);
+    renderTable();
+    renderOpenRouter(data);
+  } catch (err) {
+    el('live-dot').classList.add('error');
+    el('error-text').textContent = `Gagal memuat data Mayar: ${err.message}`;
+    el('error-banner').classList.remove('hidden');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// Init
+applyTheme(localStorage.getItem('mayar_theme_v2') || 'light');
+updateSoundUi();
+
+el('btn-refresh').addEventListener('click', () => loadOverview(true));
+el('btn-retry').addEventListener('click', () => loadOverview(true));
+el('btn-export').addEventListener('click', exportCsv);
+el('btn-theme').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+el('btn-sound').addEventListener('click', () => {
+  state.soundEnabled = !state.soundEnabled;
+  localStorage.setItem('mayar_sound', state.soundEnabled ? '1' : '0');
+  updateSoundUi();
+  if (state.soundEnabled) playChime();
+});
+
+document.querySelectorAll('[data-days]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-days]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.chartDays = Number(btn.getAttribute('data-days'));
+    if (state.data) renderChart(state.data);
+  });
+});
+
+document.querySelectorAll('[data-status]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-status]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.statusFilter = btn.getAttribute('data-status');
+    renderTable();
+  });
+});
+
+document.querySelectorAll('[data-range]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-range]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.rangeFilter = btn.getAttribute('data-range');
+    renderTable();
+  });
+});
+
+el('search-input').addEventListener('input', (ev) => {
+  state.search = ev.target.value;
+  renderTable();
+});
+
+el('drawer-close').addEventListener('click', closeDrawer);
+el('drawer-backdrop').addEventListener('click', closeDrawer);
+el('btn-or-toggle').addEventListener('click', () => {
+  state.orShowAll = !state.orShowAll;
+  if (state.data) renderOpenRouter(state.data);
+});
+el('btn-or-add').addEventListener('click', openOrModal);
+el('btn-or-import').addEventListener('click', () => el('or-import-file').click());
+el('or-import-file').addEventListener('change', async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+    if (!items.length) throw new Error('File JSON tidak berisi daftar transaksi.');
+    const res = await fetch('/api/mayar-dashboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ items }),
+    });
+    if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || 'Import gagal');
+    toast(`Import berhasil: <strong>${out.added} baru</strong> (total ${out.total} top-up).`);
+    loadOverview(true);
+  } catch (err) {
+    toast(`Gagal import JSON: ${escapeHtml(err.message)}`, 'info');
+  }
+});
+el('or-modal-close').addEventListener('click', closeOrModal);
+el('or-cancel').addEventListener('click', closeOrModal);
+el('or-modal-backdrop').addEventListener('click', closeOrModal);
+el('or-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const dateRaw = el('or-date').value;
+  const payload = {
+    date: dateRaw ? `${dateRaw}:00+07:00` : new Date().toISOString(),
+    usd: Number(el('or-usd').value || 0),
+    idr: Number(el('or-idr').value || 0),
+    receiptNo: el('or-receipt').value.trim() || '-',
+    card: el('or-card').value.trim() || 'Manual',
+    note: el('or-note').value.trim() || 'OpenRouter Credits',
+  };
+  try {
+    const res = await fetch('/api/mayar-dashboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || 'Gagal menyimpan');
+    closeOrModal();
+    toast(`Top-up OpenRouter tersimpan: <strong>${fmtRp(out.idr)}</strong>`);
+    loadOverview(true);
+  } catch (err) {
+    toast(`Gagal menyimpan: ${escapeHtml(err.message)}`, 'info');
+  }
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    closeDrawer();
+    closeOrModal();
+  }
+});
+
+setInterval(() => {
+  if (state.loading) return;
+  state.countdown -= 1;
+  if (state.countdown <= 0) {
+    loadOverview(false);
+    state.countdown = REFRESH_INTERVAL_SEC;
+  }
+  el('countdown').textContent = `${state.countdown}d`;
+}, 1000);
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (state.data) renderChart(state.data);
+  }, 150);
+});
+
+loadOverview(false);
