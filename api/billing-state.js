@@ -3,6 +3,7 @@ const { applySeed, pendingBackups } = require("./_seeds");
 const { getWorkspace } = require("./_workspaces");
 const { limitedUser, limitedView, mergeLimited } = require("./_limited");
 const { temantiketInvoices } = require("./_temantiket");
+const { keepAutoTopUps } = require("./_openrouter-topup");
 // Penawaran DAR (menu Penawaran, offers.js): isi awal dipindah dari tracker lama, dipakai sampai daftar pertama kali disimpan.
 const DEFAULT_OFFERS = require("./_offers-seed.json");
 const OFFER_DOCS = require("./_offers-docs.js");
@@ -390,7 +391,7 @@ module.exports = async function handler(req, res) {
       const incoming = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
       const saved = await redisCommand(["GET", key]);
       const previous = saved ? JSON.parse(saved) : {};
-      const state = mergeState({ ...previous, ...incoming }, ws);
+      const state = mergeState({ ...previous, ...(ws ? incoming : keepAutoTopUps(previous, incoming)) }, ws);
       await redisCommand(["SET", key, JSON.stringify(state)]);
       return res.status(200).json(await withFeed(state, ws));
     }

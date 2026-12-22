@@ -1,0 +1,145 @@
+// OpenRouter top-ups recorded on the server, so a top-up is logged even when /dar isn't open.
+// The account's total purchased credit only goes up when credit is bought: a rise since the last
+// total seen (bankAccountDetails.openrouter.seenCredits) is logged as spending from the account
+// the last OpenRouter top-up came from (Mandiri by default) at Rp 21.000 per dollar, the rate
+// the bank has charged so far. The entry says "otomatis" so the user can fix the bank or amount.
+const { redisCommand } = require("./_session");
+
+const STATE_KEY = "dar-invoices:billing-state";
+const IDR_PER_USD = 21000;
+const DEFAULT_BANK = "mandiri";
+const AUTO_SOURCE = "openrouter-auto";
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+function todayJakarta() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+async function fetchTotalCredits(timeoutMs = 6000) {
+  const key = process.env.OPENROUTER_MANAGEMENT_KEY;
+  if (!key) return null;
+  const r = await fetch("https://openrouter.ai/api/v1/credits", {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!r.ok) return null;
+  const body = await r.json().catch(() => ({}));
+  const total = body && body.data && body.data.total_credits;
+  return typeof total === "number" && Number.isFinite(total) ? total : null;
+}
+
+function seenCredits(state) {
+  const d = state && state.bankAccountDetails && state.bankAccountDetails.openrouter;
+  return Number(d && d.seenCredits) || 0;
+}
+
+function withSeen(state, total) {
+  const details = state.bankAccountDetails && typeof state.bankAccountDetails === "object" ? state.bankAccountDetails : {};
+  return { ...state, bankAccountDetails: { ...details, openrouter: { ...(details.openrouter || {}), seenCredits: round2(total) } } };
+}
+
+// The account the latest OpenRouter top-up was paid from.
+function lastTopUpBank(state) {
+  const logs = state.expenseLogs && typeof state.expenseLogs === "object" ? state.expenseLogs : {};
+  let best = null;
+  for (const list of Object.values(logs)) {
+    for (const l of Array.isArray(list) ? list : []) {
+      if (!l || !l.bankKey || !/openrouter/i.test(String(l.note || ""))) continue;
+      if (!best || (Number(l.createdAt) || 0) > (Number(best.createdAt) || 0)) best = l;
+    }
+  }
+  return best ? best.bankKey : DEFAULT_BANK;
+}
+
+// Pure: returns { state, log } where log is the new entry (or null) and state is unchanged when
+// nothing needs saving (same object).
+function applyTopUp(state, total, today = todayJakarta()) {
+  state = state && typeof state === "object" ? state : {};
+  const seen = seenCredits(state);
+  if (!seen || total < seen) return { state: withSeen(state, total), log: null };
+  const usd = round2(total - seen);
+  if (usd < 0.5) return { state, log: null };
+
+  const month = today.slice(0, 7);
+  const amount = Math.round(usd * IDR_PER_USD);
+  const bankKey = lastTopUpBank(state);
+  const id = `log-or-auto-${Math.round(total * 100)}`;
+  const allLogs = state.expenseLogs && typeof state.expenseLogs === "object" && !Array.isArray(state.expenseLogs) ? state.expenseLogs : {};
+  const monthLogs = Array.isArray(allLogs[month]) ? allLogs[month] : [];
+  if (monthLogs.some((l) => l && l.id === id)) return { state: withSeen(state, total), log: null };
+
+  const plans = state.expensePlans && typeof state.expensePlans === "object" && !Array.isArray(state.expensePlans) ? state.expensePlans : {};
+  const monthPlan = Array.isArray(plans[month]) ? plans[month] : [];
+  const pos = monthPlan.find((p) => p && /openrouter|kredit ai|\bai\b/i.test(String(p.name || "")));
+  const balances = state.bankBalances && typeof state.bankBalances === "object" ? state.bankBalances : null;
+  const updatedAt = typeof state.bankBalancesUpdatedAt === "string" ? state.bankBalancesUpdatedAt : "";
+  const cut = balances && !(updatedAt && today < updatedAt) ? amount : 0;
+  const log = {
+    id, date: today, amount, posId: pos ? pos.id : "",
+    note: `Top up OpenRouter $${usd.toFixed(2)} (otomatis)`, merchant: "OpenRouter",
+    source: AUTO_SOURCE, bankKey, bankCut: cut, by: "", createdAt: Date.now(),
+  };
+
+  let next = { ...state, expenseLogs: { ...allLogs, [month]: monthLogs.concat(log) } };
+  if (cut) next.bankBalances = { ...balances, [bankKey]: (Number(balances[bankKey]) || 0) - amount };
+  if (pos) {
+    next.expensePlans = {
+      ...plans,
+      [month]: monthPlan.map((p) => {
+        if (p !== pos) return p;
+        const actual = (Number(p.actual) || 0) + amount;
+        return { ...p, actual, done: p.done || (Number(p.planned) > 0 && actual >= Number(p.planned)), updatedAt: Date.now() };
+      }),
+    };
+  }
+  next = withSeen(next, total);
+  return { state: next, log };
+}
+
+// Reads the saved state, records a new top-up if there is one, and saves. Returns the new log
+// (or null). `total` can be passed when the caller already fetched it.
+async function syncOpenRouterTopUp(total) {
+  if (typeof total !== "number") total = await fetchTotalCredits();
+  if (typeof total !== "number") return null;
+  const saved = await redisCommand(["GET", STATE_KEY]);
+  if (!saved) return null;
+  const state = JSON.parse(saved);
+  const { state: next, log } = applyTopUp(state, total);
+  if (next !== state) await redisCommand(["SET", STATE_KEY, JSON.stringify(next)]);
+  return log;
+}
+
+// A dashboard tab opened before the server logged a top-up still holds the older state. When it
+// saves, keep the server's automatic entries (and their bank cut) instead of dropping them. A tab
+// that has seen the newer credit total is up to date, so its edits (also deleting one) stand.
+function keepAutoTopUps(previous, incoming) {
+  if (!previous || !incoming || typeof incoming !== "object") return incoming;
+  if (!incoming.expenseLogs || seenCredits(incoming) >= seenCredits(previous)) return incoming;
+  const prevLogs = previous.expenseLogs && typeof previous.expenseLogs === "object" ? previous.expenseLogs : {};
+  const logs = { ...incoming.expenseLogs };
+  const balances = incoming.bankBalances && typeof incoming.bankBalances === "object" ? { ...incoming.bankBalances } : null;
+  const updatedAt = typeof incoming.bankBalancesUpdatedAt === "string" ? incoming.bankBalancesUpdatedAt : "";
+  let carried = false;
+  for (const [month, list] of Object.entries(prevLogs)) {
+    for (const l of Array.isArray(list) ? list : []) {
+      if (!l || l.source !== AUTO_SOURCE) continue;
+      const mine = Array.isArray(logs[month]) ? logs[month] : [];
+      if (mine.some((x) => x && x.id === l.id)) continue;
+      logs[month] = mine.concat(l);
+      if (balances && l.bankCut > 0 && !(updatedAt && l.date < updatedAt)) {
+        balances[l.bankKey] = (Number(balances[l.bankKey]) || 0) - l.bankCut;
+      }
+      carried = true;
+    }
+  }
+  const details = incoming.bankAccountDetails || previous.bankAccountDetails || {};
+  const out = { ...incoming, bankAccountDetails: { ...details, openrouter: { ...(details.openrouter || {}), seenCredits: seenCredits(previous) } } };
+  if (carried) {
+    out.expenseLogs = logs;
+    if (balances) out.bankBalances = balances;
+  }
+  return out;
+}
+
+module.exports = { fetchTotalCredits, applyTopUp, syncOpenRouterTopUp, keepAutoTopUps, AUTO_SOURCE, IDR_PER_USD };

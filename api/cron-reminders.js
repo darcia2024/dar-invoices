@@ -6,6 +6,7 @@ const { redisCommand } = require("./_session");
 const { listSubscriptions, sendToAccount } = require("./_push");
 const { WORKSPACES } = require("./_workspaces");
 const { temantiketInvoices, withTemantiket } = require("./_temantiket");
+const { syncOpenRouterTopUp } = require("./_openrouter-topup");
 
 function stateKey(ws) {
   return ws ? `dar-invoices:ws:${ws}:billing-state` : "dar-invoices:billing-state";
@@ -280,6 +281,23 @@ module.exports = async function handler(req, res) {
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Unauthorized" });
 
   const report = [];
+  // DAR: log an OpenRouter top-up made since the dashboard was last open, and tell the owner.
+  try {
+    const log = await syncOpenRouterTopUp();
+    if (log) {
+      report.push({ ws: "dar", openrouterTopUp: log.amount });
+      if ((await listSubscriptions(null)).length) {
+        await sendToAccount(null, {
+          title: "Top up OpenRouter tercatat",
+          body: `${log.note.replace(" (otomatis)", "")} = ${money(log.amount)} dari ${log.bankKey === "mandiri" ? "Mandiri" : log.bankKey}. Salah rekening? Ganti di dashboard.`,
+          url: "/dar",
+          tag: `dar-or-${log.id}`,
+        });
+      }
+    }
+  } catch (error) {
+    report.push({ ws: "dar", openrouterError: error.message });
+  }
   for (const ws of [null, ...Object.keys(WORKSPACES)]) {
     try {
       const subs = await listSubscriptions(ws);

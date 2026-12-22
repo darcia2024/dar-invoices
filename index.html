@@ -9085,6 +9085,24 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             if (window.DAR_WS || !d || typeof d.totalCredits !== 'number') return;
             // Wait for the saved state, else an old local value could look like a new top-up.
             if (!billingStateReady) { if (orTopUpTries++ < 10) setTimeout(() => checkOpenRouterTopUp(d), 3000); return; }
+            // The server logged the top-up already (api/_openrouter-topup.js): add the same entry here
+            // unless the loaded state has it, so the next save keeps it.
+            const auto = d.autoTopUp;
+            if (auto && auto.id && auto.date) {
+                const month = auto.date.slice(0, 7);
+                if (!logsOf(month).some(l => l.id === auto.id)) {
+                    expenseLogs[month] = logsOf(month).concat(auto);
+                    applyLogToPos(month, auto.posId, auto.amount);
+                    if (auto.bankCut > 0 && isBankKey(auto.bankKey)) {
+                        bankBalances[auto.bankKey] = (Number(bankBalances[auto.bankKey]) || 0) - auto.bankCut;
+                    }
+                    const suffix = afterBankCut([auto]);
+                    saveLocalBillingState(); renderPlanUI();
+                    showToast(`TOP UP OPENROUTER ${formatIDR(auto.amount).toUpperCase()} TERCATAT OTOMATIS DARI ${bankNameOf(auto.bankKey).toUpperCase()}${suffix}`);
+                }
+                setOpenRouterSeen(d.totalCredits);
+                return;
+            }
             const seen = openRouterSeen();
             if (!seen) { setOpenRouterSeen(d.totalCredits); return; }
             const added = Math.round((d.totalCredits - seen) * 100) / 100;

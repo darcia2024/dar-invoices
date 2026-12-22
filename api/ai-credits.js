@@ -4,6 +4,7 @@
 // the key the assistant uses comes from the normal OPENROUTER_API_KEY.
 const { hasValidSession, requestWorkspace } = require("./_session");
 const { readAiUsage } = require("./_ai-usage");
+const { syncOpenRouterTopUp } = require("./_openrouter-topup");
 
 async function getJson(url, key) {
   const controller = new AbortController();
@@ -44,6 +45,15 @@ module.exports = async function handler(req, res) {
       const total = num(credits.data.total_credits);
       const used = num(credits.data.total_usage);
       if (total !== null && used !== null) Object.assign(out, { remaining: Math.max(0, total - used), totalCredits: total, totalUsage: used });
+      // A new top-up is logged here, on the server; the dashboard then adds the same entry.
+      if (total !== null) {
+        try {
+          const log = await syncOpenRouterTopUp(total);
+          if (log) out.autoTopUp = log;
+        } catch (e) {
+          console.error("openrouter auto top-up failed:", e.message);
+        }
+      }
     } else if (credits) {
       out.creditsError = credits.status === 401 || credits.status === 403 ? "Management key ditolak OpenRouter." : "Gagal ambil saldo dari OpenRouter.";
     }
