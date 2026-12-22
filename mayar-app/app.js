@@ -605,9 +605,12 @@ function renderOpenRouter(data) {
   tbody.innerHTML = shown.map((item) => {
     const timeStr = fmtTimeOnlyWib(item.ts);
     const dateStr = `${fmtWeekdayWib(item.ts)}, ${fmtDateCompactWib(item.ts)}`;
-    const badge = item.source === 'manual'
-      ? '<span class="pill pill-blue">Manual</span>'
-      : '<span class="pill pill-muted">Gmail</span>';
+    const fromDar = item.source === 'dar';
+    const badge = fromDar
+      ? '<span class="pill pill-blue">dari /dar</span>'
+      : item.source === 'manual'
+        ? '<span class="pill pill-blue">Manual</span>'
+        : '<span class="pill pill-muted">Gmail</span>';
     return `
       <tr>
         <td class="mono cell-time-col">
@@ -621,7 +624,7 @@ function renderOpenRouter(data) {
         <td class="num mono">$${Number(item.usd || 0).toFixed(2)}</td>
         <td class="num mono cell-expense">${fmtRp(item.idr)}</td>
         <td class="actions-col">
-          <button class="btn btn-xs btn-or-del" type="button" data-id="${escapeHtml(item.id)}">Hapus</button>
+          ${fromDar ? '' : `<button class="btn btn-xs btn-or-del" type="button" data-id="${escapeHtml(item.id)}">Hapus</button>`}
         </td>
       </tr>
     `;

@@ -162,6 +162,46 @@ async function readOpenRouterStore() {
   }
 }
 
+// OpenRouter top-ups recorded as spending in /dar (expense logs whose note names OpenRouter), so
+// both pages count the same money. They are edited or deleted in /dar, not here.
+const DAR_STATE_KEY = "dar-invoices:billing-state";
+const BANK_LABELS = { mandiri: "Mandiri", jago: "Jago", blu: "blu", dana: "DANA", gopay: "GoPay", line: "LINE Bank", mayar: "Mayar", tunai: "Tunai" };
+async function readDarOpenRouterTopUps() {
+  try {
+    const raw = await redisCommand(["GET", DAR_STATE_KEY]);
+    if (!raw) return [];
+    const state = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const logs = state && state.expenseLogs && typeof state.expenseLogs === "object" ? state.expenseLogs : {};
+    const items = [];
+    for (const list of Object.values(logs)) {
+      for (const log of Array.isArray(list) ? list : []) {
+        if (!log || !/openrouter/i.test(String(log.note || ""))) continue;
+        const idr = Math.round(num(log.amount, 0));
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(String(log.date || "")) ? log.date : null;
+        if (idr <= 0 || !date) continue;
+        const usdMatch = String(log.note).match(/\$\s?(\d+(?:[.,]\d+)?)/);
+        const ts = num(log.createdAt, 0) && toWibDateKey(log.createdAt) === date ? num(log.createdAt, 0) : Date.parse(`${date}T12:00:00+07:00`);
+        items.push({
+          id: `dar-${log.id}`,
+          receiptNo: "-",
+          ts,
+          dateWib: date,
+          usd: usdMatch ? Number(usdMatch[1].replace(",", ".")) : 0,
+          idr,
+          idrExact: true,
+          card: BANK_LABELS[log.bankKey] || log.bankKey || "-",
+          source: "dar",
+          note: String(log.note).slice(0, 100),
+        });
+      }
+    }
+    return items;
+  } catch (e) {
+    console.error("dar openrouter read failed:", e.message);
+    return [];
+  }
+}
+
 async function saveOpenRouterStore(store) {
   await redisCommand(["SET", OPENROUTER_REDIS_KEY, JSON.stringify(store)]);
 }
@@ -229,13 +269,17 @@ async function buildOverview(key, force = false) {
 
   // Fast single-wave parallel fetch (~2-4s total) using limit=25 for transactions so Vercel never times out.
   // Older history pages are fetched progressively by the frontend via ?txPage=<cursor>.
-  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore] = await Promise.all([
+  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore, darTopUps] = await Promise.all([
     mayarFetchRetry("/hl/v2/balances", key, 8000, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/daily", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions?limit=25", key, 15000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/unpaid?limit=30", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     readOpenRouterStore(),
+    readDarOpenRouterTopUps(),
   ]);
+  if (darTopUps.length) {
+    orStore.items = [...orStore.items, ...darTopUps].sort((a, b) => num(b.ts, 0) - num(a.ts, 0));
+  }
 
   if (!balSettled.ok && !paidSettled.ok) {
     const err = balSettled.e || paidSettled.e;
