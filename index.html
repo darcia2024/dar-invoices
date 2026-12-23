@@ -971,6 +971,11 @@
         #monthlyReportBox .mr-card-strategy .mr-card-ico { color: #7c3aed; }
         #monthlyReportBox .mr-card-target .mr-card-ico { color: #db2777; }
         #monthlyReportBox .mr-card-steps .mr-card-ico { color: #0284c7; }
+        #monthlyReportBox .mr-card, #monthlyReportBox .mr-card-sum, #monthlyReportBox .mr-card-health, #monthlyReportBox .mr-card-advice, #monthlyReportBox .mr-card-strategy, #monthlyReportBox .mr-card-target, #monthlyReportBox .mr-card-steps { border-top: 1px solid var(--card-border); }
+        #monthlyReportBox .mr-card-ico, #monthlyReportBox .mr-card-health .mr-card-ico, #monthlyReportBox .mr-card-advice .mr-card-ico, #monthlyReportBox .mr-card-strategy .mr-card-ico, #monthlyReportBox .mr-card-target .mr-card-ico, #monthlyReportBox .mr-card-steps .mr-card-ico { background: transparent; border: 1px solid var(--card-border); color: inherit; opacity: .75; }
+        #monthlyReportBox .mr-card-body ol li::before, #monthlyReportBox .mr-card-advice ol li::before, #monthlyReportBox .mr-card-steps ol li::before { background: transparent; color: inherit; border: 1px solid currentColor; opacity: .7; font-weight: 600; }
+        #monthlyReportBox .mr-verdict, #monthlyReportBox .mr-verdict.v-sehat, #monthlyReportBox .mr-verdict.v-waspada, #monthlyReportBox .mr-verdict.v-bahaya { background: transparent; border: 1px solid currentColor; color: inherit; opacity: .8; }
+        #monthlyReportBox .mr-verdict.v-bahaya { color: #dc2626; opacity: 1; }
         @media print { body.printing-mr #monthlyReportBox .mr-card { break-inside: avoid; } }
         @media print {
             body.printing-mr * { visibility: hidden !important; }

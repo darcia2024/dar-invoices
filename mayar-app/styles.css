@@ -1529,3 +1529,10 @@ th.actions-col, td.actions-col {
 #month-report .mr-card-strategy .mr-card-ico { color: #7c3aed; }
 #month-report .mr-card-target .mr-card-ico { color: #db2777; }
 #month-report .mr-card-steps .mr-card-ico { color: #0284c7; }
+
+/* calmer, single-colour analysis cards */
+#month-report .mr-card, #month-report .mr-card-sum, #month-report .mr-card-health, #month-report .mr-card-advice, #month-report .mr-card-strategy, #month-report .mr-card-target, #month-report .mr-card-steps { border-top: 1px solid var(--border, rgba(127,127,127,.22)); }
+#month-report .mr-card-ico, #month-report .mr-card-health .mr-card-ico, #month-report .mr-card-advice .mr-card-ico, #month-report .mr-card-strategy .mr-card-ico, #month-report .mr-card-target .mr-card-ico, #month-report .mr-card-steps .mr-card-ico { background: transparent; border: 1px solid var(--border, rgba(127,127,127,.22)); color: inherit; opacity: .75; }
+#month-report .mr-card-body ol li::before, #month-report .mr-card-advice ol li::before, #month-report .mr-card-steps ol li::before { background: transparent; color: inherit; border: 1px solid currentColor; opacity: .7; font-weight: 600; }
+#month-report .mr-verdict, #month-report .mr-verdict.v-sehat, #month-report .mr-verdict.v-waspada, #month-report .mr-verdict.v-bahaya { background: transparent; border: 1px solid currentColor; color: inherit; opacity: .8; }
+#month-report .mr-verdict.v-bahaya { color: #dc2626; opacity: 1; }
