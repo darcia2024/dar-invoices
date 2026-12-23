@@ -996,19 +996,53 @@ function renderMonthReport() {
   }
 }
 
-function mrAdviceHtml(text) {
-  const lines = escapeHtml(text || '').split('\n');
+const MR_SECTIONS = [
+  { re: /ringkasan/i, key: 'sum', icon: '📊', wide: true },
+  { re: /kesehatan/i, key: 'health', icon: '🩺' },
+  { re: /nasihat/i, key: 'advice', icon: '💡' },
+  { re: /strategi/i, key: 'strategy', icon: '🚀', wide: true },
+  { re: /target/i, key: 'target', icon: '🎯' },
+  { re: /langkah/i, key: 'steps', icon: '✅' },
+];
+
+function mrBodyHtml(lines, numbered) {
   let html = '', inList = false;
   for (const line of lines) {
-    const h = line.match(/^\s*#{1,4}\s*(.+)$/);
     const li = line.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/);
-    if (li && !h) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${li[1]}</li>`; continue; }
-    if (inList) { html += '</ul>'; inList = false; }
-    if (h) html += `<h4>${h[1]}</h4>`;
-    else if (line.trim()) html += `<p>${line}</p>`;
+    if (li) { if (!inList) { html += numbered ? '<ol>' : '<ul>'; inList = true; } html += `<li>${li[1]}</li>`; continue; }
+    if (inList) { html += numbered ? '</ol>' : '</ul>'; inList = false; }
+    if (line.trim()) html += `<p>${line}</p>`;
   }
-  if (inList) html += '</ul>';
-  return html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  if (inList) html += numbered ? '</ol>' : '</ul>';
+  return html;
+}
+
+function mrAdviceHtml(text) {
+  // Split the AI write-up into its "## " sections and show each as its own card.
+  const sections = [];
+  let cur = null;
+  for (const line of escapeHtml(text || '').split('\n')) {
+    const h = line.match(/^\s*#{1,4}\s*(.+)$/);
+    if (h) { cur = { title: h[1].replace(/\*\*/g, '').trim(), lines: [] }; sections.push(cur); continue; }
+    if (!cur) { cur = { title: '', lines: [] }; sections.push(cur); }
+    cur.lines.push(line);
+  }
+  const cards = sections.filter((s) => s.title || s.lines.some((l) => l.trim())).map((s) => {
+    const meta = MR_SECTIONS.find((m) => m.re.test(s.title)) || { key: 'other', icon: '📝' };
+    let badge = '';
+    if (meta.key === 'health') {
+      const all = s.lines.join(' ').toLowerCase();
+      const v = /verdict[^a-z]*\**\s*(sehat|waspada|bahaya)/i.exec(all);
+      const word = v ? v[1].toLowerCase() : /bahaya/.test(all) ? 'bahaya' : /waspada/.test(all) ? 'waspada' : /sehat/.test(all) ? 'sehat' : '';
+      if (word) badge = `<span class="mr-verdict v-${word}">${word}</span>`;
+    }
+    const body = mrBodyHtml(s.lines, meta.key === 'steps' || meta.key === 'advice');
+    return `<section class="mr-card mr-card-${meta.key}${meta.wide ? ' wide' : ''}">
+      ${s.title ? `<header><span class="mr-card-ico" aria-hidden="true">${meta.icon}</span><h4>${s.title}</h4>${badge}</header>` : ''}
+      <div class="mr-card-body">${body}</div>
+    </section>`;
+  });
+  return `<div class="mr-ai-grid">${cards.join('')}</div>`.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 }
 
 async function generateMonthAdvice() {

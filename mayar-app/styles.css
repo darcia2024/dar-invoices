@@ -1487,3 +1487,38 @@ th.actions-col, td.actions-col {
   #month-report .mr-bars { gap: 12px; }
   #month-report .mr-stats .mr-stat:last-child { grid-column: 1 / -1; }
 }
+
+/* Analisis AI as readable section cards */
+#month-report .mr-ai-text { font-size: 14.5px; line-height: 1.65; }
+#month-report .mr-ai-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-top: 6px; }
+#month-report .mr-card { border: 1px solid var(--border, rgba(127,127,127,.22)); border-top: 4px solid #3b5bdb; border-radius: 14px; padding: 14px 18px 12px; background: var(--card, transparent); }
+#month-report .mr-card.wide { grid-column: 1 / -1; }
+#month-report .mr-card header { display:flex; align-items:center; gap: 10px; margin-bottom: 8px; }
+#month-report .mr-card header h4 { margin: 0; font-size: 15.5px; flex: 1; }
+#month-report .mr-card-ico { width: 30px; height: 30px; border-radius: 9px; display:grid; place-items:center; font-size: 16px; background: rgba(59,91,219,.1); }
+#month-report .mr-card-body p { margin: 4px 0; }
+#month-report .mr-card-body ul, #month-report .mr-card-body ol { margin: 0; padding-left: 0; list-style: none; counter-reset: mr; }
+#month-report .mr-card-body li { position: relative; padding: 8px 0 8px 22px; border-top: 1px dashed var(--border, rgba(127,127,127,.2)); max-width: 92ch; }
+#month-report .mr-card-body li:first-child { border-top: 0; padding-top: 2px; }
+#month-report .mr-card-body ul li::before { content: ''; position: absolute; left: 4px; top: 17px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; }
+#month-report .mr-card-body li:first-child::before { top: 11px; }
+#month-report .mr-card-body ol li { counter-increment: mr; padding-left: 32px; }
+#month-report .mr-card-body ol li::before { content: counter(mr); position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%; display:grid; place-items:center; font-size: 12px; font-weight: 700; color: #fff; background: #3b5bdb; }
+#month-report .mr-card-body ol li:first-child::before { top: 1px; }
+#month-report .mr-card-body b { font-weight: 700; }
+#month-report .mr-card-sum { border-top-color: #3b5bdb; }
+#month-report .mr-card-health { border-top-color: #f59e0b; } #month-report .mr-card-health .mr-card-ico { background: rgba(245,158,11,.14); }
+#month-report .mr-card-advice { border-top-color: #10b981; } #month-report .mr-card-advice .mr-card-ico { background: rgba(16,185,129,.14); } #month-report .mr-card-advice ol li::before { background: #10b981; }
+#month-report .mr-card-strategy { border-top-color: #8b5cf6; } #month-report .mr-card-strategy .mr-card-ico { background: rgba(139,92,246,.14); }
+#month-report .mr-card-target { border-top-color: #ec4899; } #month-report .mr-card-target .mr-card-ico { background: rgba(236,72,153,.12); }
+#month-report .mr-card-steps { border-top-color: #0ea5e9; } #month-report .mr-card-steps .mr-card-ico { background: rgba(14,165,233,.14); } #month-report .mr-card-steps ol li::before { background: #0ea5e9; }
+#month-report .mr-verdict { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; }
+#month-report .mr-verdict.v-sehat { background: rgba(16,185,129,.14); color: #059669; }
+#month-report .mr-verdict.v-waspada { background: rgba(245,158,11,.16); color: #b45309; }
+#month-report .mr-verdict.v-bahaya { background: rgba(239,68,68,.14); color: #dc2626; }
+@media (max-width: 760px) {
+  #month-report .mr-ai-grid { grid-template-columns: 1fr; }
+  #month-report .mr-card { padding: 12px 14px 10px; }
+  #month-report .mr-ai-text { font-size: 14px; }
+}
+@media print { body.printing-mr #month-report .mr-card { break-inside: avoid; } }
