@@ -1034,14 +1034,15 @@ function openWiseModal() {
   el('wise-modal').classList.remove('hidden');
 }
 function closeWiseModal() {
-  el('wise-modal-backdrop').classList.add('hidden');
-  el('wise-modal').classList.add('hidden');
+  el('wise-modal-backdrop')?.classList.add('hidden');
+  el('wise-modal')?.classList.add('hidden');
 }
-el('btn-wise-add').addEventListener('click', openWiseModal);
-el('wise-modal-close').addEventListener('click', closeWiseModal);
-el('wise-cancel').addEventListener('click', closeWiseModal);
-el('wise-modal-backdrop').addEventListener('click', closeWiseModal);
-el('wise-form').addEventListener('submit', async (ev) => {
+// ?. : a cached older page has no Wise form, and a missing element must not stop the whole page.
+el('btn-wise-add')?.addEventListener('click', openWiseModal);
+el('wise-modal-close')?.addEventListener('click', closeWiseModal);
+el('wise-cancel')?.addEventListener('click', closeWiseModal);
+el('wise-modal-backdrop')?.addEventListener('click', closeWiseModal);
+el('wise-form')?.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const payload = { kind: 'wise', date: el('wise-date').value, amount: Number(el('wise-amount').value || 0), from: el('wise-from').value.trim() };
   try {
