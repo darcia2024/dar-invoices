@@ -183,6 +183,22 @@ async function syncOpenRouterUsage({ force = false } = {}) {
       const top = Object.entries(d.models).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([model, usd]) => ({ model, usd: Math.round(usd * 10000) / 10000 }));
       store.days[date] = { usd: Math.round(d.usd * 10000) / 10000, requests: d.requests, top };
     }
+    // Today's usage so far (the activity list only has finished UTC days): the sum of every API
+    // key's usage_daily, which OpenRouter counts for the current UTC day.
+    try {
+      const kr = await fetch("https://openrouter.ai/api/v1/keys", {
+        headers: { Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(5000),
+      });
+      const kb = kr.ok ? await kr.json().catch(() => ({})) : {};
+      const keys = Array.isArray(kb && kb.data) ? kb.data : [];
+      if (keys.some((k) => k && typeof k.usage_daily === "number")) {
+        const usd = keys.reduce((s, k) => s + (Number(k && k.usage_daily) || 0), 0);
+        store.today = { date: new Date().toISOString().slice(0, 10), usd: Math.round(usd * 10000) / 10000, at: Date.now() };
+      }
+    } catch (e) {
+      console.error("openrouter keys read failed:", e.message);
+    }
     store.fetchedAt = Date.now();
     await redisCommand(["SET", USAGE_KEY, JSON.stringify(store)]);
   } catch (e) {

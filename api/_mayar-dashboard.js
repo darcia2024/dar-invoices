@@ -306,7 +306,7 @@ async function buildOverview(key, force = false) {
     mayarFetch("/hl/v2/transactions/unpaid?limit=30", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     readOpenRouterStore(),
     readDarOpenRouterTopUps(),
-    syncOpenRouterUsage().catch(() => ({ days: {} })),
+    syncOpenRouterUsage({ force }).catch(() => ({ days: {} })),
     readDarWiseIncome(),
   ]);
   if (darTopUps.length) {
@@ -488,6 +488,10 @@ async function buildOverview(key, force = false) {
       monthUsd: Number(usageMonthUsd.toFixed(2)),
       monthIdr: Math.round(usageMonthUsd * IDR_PER_USD),
       days: usageDays,
+      // Today's UTC day so far, until it shows up as a finished day.
+      today: usageStore && usageStore.today && !usageDays.some((u) => u.date === usageStore.today.date)
+        ? { ...usageStore.today, idr: Math.round(num(usageStore.today.usd, 0) * IDR_PER_USD) }
+        : null,
     },
     // The page adds these to the income totals and the chart (recomputeAggregates in app.js).
     wise: { items: wiseItems },

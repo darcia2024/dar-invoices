@@ -681,7 +681,7 @@ function renderUsage(data) {
   const avg = shownDays.length ? u.monthIdr / shownDays.length : 0;
   el('usage-month-pill').textContent = `Bulan ini: ${fmtRp(u.monthIdr)} ($${Number(u.monthUsd || 0).toFixed(2)})`;
   el('usage-meta').textContent = days.length
-    ? `Rata-rata ${fmtRp(avg)}/hari bulan ini · $1 = ${fmtRp(u.idrPerUsd)} · hari = hari UTC (jam 02.00 Kairo), hari ini muncul besok · cuma laporan, duitnya udah kehitung pas top-up`
+    ? `Rata-rata ${fmtRp(avg)}/hari bulan ini · $1 = ${fmtRp(u.idrPerUsd)} · hari = hari UTC (mulai jam 02.00 Kairo), baris "berjalan" = hari ini sejauh ini · cuma laporan, duitnya udah kehitung pas top-up`
     : 'Belum ada data pemakaian (butuh OPENROUTER_MANAGEMENT_KEY).';
   const toggle = el('btn-usage-toggle');
   toggle.classList.toggle('hidden', days.length <= 7);
@@ -692,7 +692,16 @@ function renderUsage(data) {
     return;
   }
   const rows = state.usageShowAll ? days : days.slice(0, 7);
-  tbody.innerHTML = rows.map((d) => {
+  const t = u.today;
+  const todayRow = t ? `
+      <tr>
+        <td>${escapeHtml(fmtShortDate(t.date))} <span class="muted-sm">berjalan · per ${escapeHtml(fmtTimeOnlyWib(t.at))}</span></td>
+        <td class="num mono">-</td>
+        <td class="num mono">$${Number(t.usd || 0).toFixed(2)}</td>
+        <td class="num mono cell-expense">${fmtRp(t.idr)}</td>
+        <td class="muted-sm">belum final</td>
+      </tr>` : '';
+  tbody.innerHTML = todayRow + rows.map((d) => {
     const top = (d.top || [])[0];
     const model = top ? String(top.model).split('/').pop() : '-';
     return `
