@@ -328,8 +328,9 @@ function renderChart(data) {
   `;
   wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${defs}${gridLines}${bars}</svg>`;
 
-  wrap.querySelectorAll('.chart-bar').forEach((bar) => {
-    bar.addEventListener('mouseenter', (ev) => {
+  /* Mouse: tooltip follows the pointer and hides on leave. Touch: a tap shows it, tapping the same bar again, the
+     tooltip itself, anywhere else, scrolling or Esc hides it (a tap has no "leave", so it used to stay stuck). */
+  const showTip = (bar, ev) => {
       const d = bar.getAttribute('data-date');
       const gross = Number(bar.getAttribute('data-gross'));
       const net = Number(bar.getAttribute('data-net'));
@@ -346,11 +347,31 @@ function renderChart(data) {
         ${orIdr > 0 ? `<div class="muted-sm">Top-up hari ini: <span class="mono">${fmtRp(orIdr)}</span> ($${orUsd.toFixed(2)})</div>` : ''}
       `;
       tooltip.classList.remove('hidden');
+      tooltip.dataset.date = d;
       moveTooltip(ev);
+  };
+  wrap.querySelectorAll('.chart-bar').forEach((bar) => {
+    bar.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') showTip(bar, ev); });
+    bar.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') moveTooltip(ev); });
+    bar.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hideChartTooltip(); });
+    bar.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const open = !tooltip.classList.contains('hidden') && tooltip.dataset.date === bar.getAttribute('data-date');
+      if (open && ev.pointerType !== 'mouse') hideChartTooltip(); else showTip(bar, ev);
     });
-    bar.addEventListener('mousemove', moveTooltip);
-    bar.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
   });
+  if (!tooltipCloseWired) {
+    tooltipCloseWired = true;
+    document.addEventListener('click', (ev) => { if (!ev.target.closest?.('.chart-bar')) hideChartTooltip(); });
+    window.addEventListener('scroll', hideChartTooltip, { passive: true });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideChartTooltip(); });
+  }
+}
+
+let tooltipCloseWired = false;
+function hideChartTooltip() {
+  const tooltip = el('chart-tooltip');
+  if (tooltip) tooltip.classList.add('hidden');
 }
 
 function moveTooltip(ev) {
