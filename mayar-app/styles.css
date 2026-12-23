@@ -1523,3 +1523,9 @@ th.actions-col, td.actions-col {
 }
 @media print { body.printing-mr #month-report .mr-card { break-inside: avoid; } }
 #month-report .mr-card-body li { max-width: none; }
+#month-report .mr-card-ico { color: #3b5bdb; }
+#month-report .mr-card-health .mr-card-ico { color: #d97706; }
+#month-report .mr-card-advice .mr-card-ico { color: #059669; }
+#month-report .mr-card-strategy .mr-card-ico { color: #7c3aed; }
+#month-report .mr-card-target .mr-card-ico { color: #db2777; }
+#month-report .mr-card-steps .mr-card-ico { color: #0284c7; }

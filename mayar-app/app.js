@@ -997,12 +997,12 @@ function renderMonthReport() {
 }
 
 const MR_SECTIONS = [
-  { re: /ringkasan/i, key: 'sum', icon: '📊', wide: true },
-  { re: /kesehatan/i, key: 'health', icon: '🩺' },
-  { re: /nasihat/i, key: 'advice', icon: '💡' },
-  { re: /strategi/i, key: 'strategy', icon: '🚀', wide: true },
-  { re: /target/i, key: 'target', icon: '🎯' },
-  { re: /langkah/i, key: 'steps', icon: '✅' },
+  { re: /ringkasan/i, key: 'sum', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', wide: true },
+  { re: /kesehatan/i, key: 'health', icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' },
+  { re: /nasihat/i, key: 'advice', icon: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>' },
+  { re: /strategi/i, key: 'strategy', icon: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>', wide: true },
+  { re: /target/i, key: 'target', icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>' },
+  { re: /langkah/i, key: 'steps', icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
 ];
 
 function mrBodyHtml(lines, numbered) {
@@ -1028,7 +1028,7 @@ function mrAdviceHtml(text) {
     cur.lines.push(line);
   }
   const cards = sections.filter((s) => s.title || s.lines.some((l) => l.trim())).map((s) => {
-    const meta = MR_SECTIONS.find((m) => m.re.test(s.title)) || { key: 'other', icon: '📝' };
+    const meta = MR_SECTIONS.find((m) => m.re.test(s.title)) || { key: 'other', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>' };
     let badge = '';
     if (meta.key === 'health') {
       const all = s.lines.join(' ').toLowerCase();
@@ -1038,7 +1038,7 @@ function mrAdviceHtml(text) {
     }
     const body = mrBodyHtml(s.lines, meta.key === 'steps' || meta.key === 'advice');
     return `<section class="mr-card mr-card-${meta.key}${meta.wide ? ' wide' : ''}">
-      ${s.title ? `<header><span class="mr-card-ico" aria-hidden="true">${meta.icon}</span><h4>${s.title}</h4>${badge}</header>` : ''}
+      ${s.title ? `<header><span class="mr-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${meta.icon}</svg></span><h4>${s.title}</h4>${badge}</header>` : ''}
       <div class="mr-card-body">${body}</div>
     </section>`;
   });
