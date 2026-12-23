@@ -936,25 +936,54 @@ function renderMonthReport() {
   if (sel.innerHTML !== optHtml) sel.innerHTML = optHtml;
   const d = monthReportData(data, chosen);
   const p = monthReportData(data, prevMonth(chosen));
-  const vs = (now, before) => before ? ` · ${now >= before ? '▲' : '▼'} ${Math.abs(Math.round((now - before) / before * 100))}% vs ${escapeHtml(monthLabel(prevMonth(chosen)))}` : '';
-  const kpi = (label, value, sub, cls = '') => `<div class="mr-kpi"><span>${label}</span><b class="${cls}">${value}</b><small>${sub}</small></div>`;
+  const delta = (now, before, invert = false) => {
+    if (!before) return '';
+    const pct = Math.round((now - before) / Math.abs(before) * 100);
+    const good = invert ? pct <= 0 : pct >= 0;
+    return `<em class="mr-chip ${good ? 'up' : 'down'}" title="dibanding ${escapeHtml(monthLabel(prevMonth(chosen)))}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</em>`;
+  };
+  const hero = (label, value, sub, cls, chip) => `<div class="mr-hero"><div class="mr-hero-top"><span>${label}</span>${chip || ''}</div><b class="${cls}">${value}</b><small>${sub}</small></div>`;
+  const stat = (label, value, sub) => `<div class="mr-stat"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const rows = d.per_paket.map((x) => ({ label: x.paket.replace(/^Harga /, ''), n: x.terjual, total: x.omzet }));
+  if (d.wise) rows.push({ label: 'Wise', n: d.transaksi_wise, total: d.wise, wise: true });
+  const totalSales = rows.reduce((s, r) => s + r.total, 0) || 1;
+  const maxSale = Math.max(1, ...rows.map((r) => r.total));
+  const [y, mo] = chosen.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   el('mr-body').innerHTML = `
-    <div class="mr-kpis">
-      ${kpi('Pemasukan bersih', fmtRp(d.pemasukan_bersih), `Mayar net ${fmtRp(d.net_mayar)} + Wise ${fmtRp(d.wise)}${vs(d.pemasukan_bersih, p.pemasukan_bersih)}`, 'cell-income')}
-      ${kpi('Biaya AI (top-up)', fmtRp(d.openrouter_topup), `${d.jumlah_topup}× top-up · pemakaian ${fmtRp(d.pemakaian_ai)}`, 'cell-expense')}
-      ${kpi('Laba', fmtRp(d.laba), d.margin_persen == null ? '-' : `margin ${d.margin_persen}%${vs(d.laba, p.laba)}`, d.laba >= 0 ? 'cell-income' : 'cell-expense')}
-      ${kpi('Transaksi lunas', d.transaksi_lunas.toLocaleString('id-ID'), `rata-rata ${fmtRp(d.rata_rata_order || 0)} · fee ${fmtRp(d.fee_mayar)}`)}
-      ${kpi('Konversi checkout', d.konversi_persen == null ? '-' : d.konversi_persen + '%', `${d.checkout_belum_bayar} belum bayar (${fmtRp(d.nilai_belum_bayar)})`)}
-      ${kpi('Pembeli', d.pembeli_unik.toLocaleString('id-ID'), `${d.pembeli_beli_lagi} beli lebih dari sekali · biaya AI/transaksi ${fmtRp(d.biaya_ai_per_transaksi || 0)}`)}
+    <div class="mr-heroes">
+      ${hero('Pemasukan bersih', fmtRp(d.pemasukan_bersih), `Mayar ${fmtRp(d.net_mayar)} · Wise ${fmtRp(d.wise)}`, 'cell-income', delta(d.pemasukan_bersih, p.pemasukan_bersih))}
+      ${hero('Biaya AI', fmtRp(d.openrouter_topup), `${d.jumlah_topup}× top-up · terpakai ${fmtRp(d.pemakaian_ai)}`, 'cell-expense', delta(d.openrouter_topup, p.openrouter_topup, true))}
+      ${hero('Laba', fmtRp(d.laba), d.margin_persen == null ? 'Belum ada pemasukan' : `Margin ${d.margin_persen}%`, d.laba >= 0 ? 'cell-income' : 'cell-expense', delta(d.laba, p.laba))}
+    </div>
+    <div class="mr-stats">
+      ${stat('Transaksi lunas', d.transaksi_lunas.toLocaleString('id-ID'), `fee ${fmtRp(d.fee_mayar)}`)}
+      ${stat('Rata-rata order', fmtRp(d.rata_rata_order || 0), '')}
+      ${stat('Konversi checkout', d.konversi_persen == null ? '-' : d.konversi_persen + '%', `${d.checkout_belum_bayar} belum bayar`)}
+      ${stat('Pembeli', d.pembeli_unik.toLocaleString('id-ID'), `${d.pembeli_beli_lagi} beli lagi`)}
+      ${stat('Biaya AI / transaksi', fmtRp(d.biaya_ai_per_transaksi || 0), '')}
     </div>
     <div class="mr-cols">
-      <div><h4>Penjualan per paket / harga</h4>${d.per_paket.length ? `<ul class="mr-list">${d.per_paket.map((x) => `<li><span>${escapeHtml(x.paket)} <span class="muted-sm">×${x.terjual}</span></span><span class="mono">${fmtRp(x.omzet)}</span></li>`).join('')}${d.wise ? `<li><span>Wise <span class="muted-sm">×${d.transaksi_wise}</span></span><span class="mono">${fmtRp(d.wise)}</span></li>` : ''}</ul>` : '<p class="muted-sm">Belum ada penjualan.</p>'}</div>
-      <div><h4>Catatan bulan ini</h4><ul class="mr-list">
-        <li><span>Omzet kotor Mayar</span><span class="mono">${fmtRp(d.omzet_mayar)}</span></li>
-        <li><span>Hari ada penjualan</span><span class="mono">${d.hari_ada_penjualan}</span></li>
-        <li><span>Hari terbaik</span><span class="mono">${d.hari_terbaik ? `${escapeHtml(fmtShortDate(d.hari_terbaik.tanggal))} · ${fmtRp(d.hari_terbaik.pemasukan)}` : '-'}</span></li>
-        <li><span>Pemakaian AI tercatat</span><span class="mono">${d.hari_data_pemakaian} hari</span></li>
-      </ul></div>
+      <div class="mr-panel">
+        <div class="mr-panel-head"><h4>Penjualan per harga</h4><span class="muted-sm">${rows.length} harga</span></div>
+        ${rows.length ? `<div class="mr-bars">${rows.map((r) => `
+          <div class="mr-bar-row">
+            <div class="mr-bar-label"><b>${escapeHtml(r.label)}</b><span>×${r.n}</span></div>
+            <div class="mr-bar-track"><i class="${r.wise ? 'wise' : ''}" style="width:${Math.max(2, Math.round(r.total / maxSale * 100))}%"></i></div>
+            <div class="mr-bar-val"><b class="mono">${fmtRp(r.total)}</b><span>${Math.round(r.total / totalSales * 100)}%</span></div>
+          </div>`).join('')}</div>` : '<p class="muted-sm">Belum ada penjualan.</p>'}
+      </div>
+      <div class="mr-panel">
+        <div class="mr-panel-head"><h4>Sorotan</h4></div>
+        <div class="mr-tiles">
+          ${stat('Omzet kotor Mayar', fmtRp(d.omzet_mayar), `sebelum fee ${fmtRp(d.fee_mayar)}`)}
+          ${stat('Hari terbaik', d.hari_terbaik ? escapeHtml(fmtShortDate(d.hari_terbaik.tanggal)) : '-', d.hari_terbaik ? fmtRp(d.hari_terbaik.pemasukan) : '')}
+          ${stat('Hari ada penjualan', `${d.hari_ada_penjualan} <span class="mr-of">/ ${daysInMonth}</span>`, 'hari')}
+          ${stat('Belum bayar', fmtRp(d.nilai_belum_bayar), `${d.checkout_belum_bayar} checkout`)}
+          ${stat('Pemakaian AI tercatat', `${d.hari_data_pemakaian} <span class="mr-of">hari</span>`, fmtRp(d.pemakaian_ai))}
+          ${stat('Bulan lalu', fmtRp(p.pemasukan_bersih), `laba ${fmtRp(p.laba)}`)}
+        </div>
+      </div>
     </div>`;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('dar-mayar-mr-ai-' + chosen) || 'null'); } catch {}

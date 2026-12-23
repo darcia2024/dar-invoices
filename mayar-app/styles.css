@@ -1429,3 +1429,49 @@ th.actions-col, td.actions-col {
   body.printing-mr #month-report { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; }
   body.printing-mr .mr-controls, body.printing-mr #mr-ai-btn { display: none !important; }
 }
+
+/* Laporan bulanan Talqeeh: tidy layout */
+#month-report .mr-heroes { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; margin: 6px 0 12px; }
+#month-report .mr-hero { border: 1px solid var(--border, rgba(127,127,127,.22)); border-radius: 14px; padding: 16px 18px; background: var(--card, transparent); }
+#month-report .mr-hero-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+#month-report .mr-hero-top span { font-size: 13px; opacity: .7; }
+#month-report .mr-hero b { display:block; font-size: 26px; line-height: 1.15; margin: 8px 0 6px; letter-spacing: -.01em; }
+#month-report .mr-hero small { display:block; font-size: 12.5px; opacity: .65; }
+#month-report .mr-chip { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+#month-report .mr-chip.up { background: rgba(16,185,129,.12); color: #059669; }
+#month-report .mr-chip.down { background: rgba(236,72,153,.12); color: #db2777; }
+#month-report .mr-stats { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:0; border: 1px solid var(--border, rgba(127,127,127,.22)); border-radius: 14px; margin-bottom: 18px; overflow: hidden; }
+#month-report .mr-stats .mr-stat { padding: 12px 16px; border-left: 1px solid var(--border, rgba(127,127,127,.18)); }
+#month-report .mr-stats .mr-stat:first-child { border-left: 0; }
+#month-report .mr-stat span { display:block; font-size: 12px; opacity: .65; }
+#month-report .mr-stat b { display:block; font-size: 18px; margin-top: 4px; }
+#month-report .mr-stat small { display:block; font-size: 11.5px; opacity: .6; margin-top: 2px; }
+#month-report .mr-of { font-size: 13px; font-weight: 500; opacity: .55; }
+#month-report .mr-cols { display:grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 14px; }
+#month-report .mr-panel { border: 1px solid var(--border, rgba(127,127,127,.22)); border-radius: 14px; padding: 14px 16px; }
+#month-report .mr-panel-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom: 8px; }
+#month-report .mr-panel-head h4 { margin: 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+#month-report .mr-bars { display:flex; flex-direction:column; gap: 9px; }
+#month-report .mr-bar-row { display:grid; grid-template-columns: 118px minmax(0,1fr) 118px; align-items:center; gap: 12px; }
+#month-report .mr-bar-label { display:flex; align-items:baseline; gap:6px; font-size: 13.5px; white-space: nowrap; }
+#month-report .mr-bar-label b { font-weight: 600; }
+#month-report .mr-bar-label span, #month-report .mr-bar-val span { font-size: 11.5px; opacity: .55; }
+#month-report .mr-bar-track { height: 8px; border-radius: 999px; background: rgba(127,127,127,.12); overflow: hidden; }
+#month-report .mr-bar-track i { display:block; height: 100%; border-radius: 999px; background: #3b5bdb; }
+#month-report .mr-bar-track i.wise { background: #9FE870; }
+#month-report .mr-bar-val { display:flex; justify-content:flex-end; align-items:baseline; gap: 6px; font-size: 13.5px; white-space: nowrap; }
+#month-report .mr-tiles { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+#month-report .mr-tiles .mr-stat { border-radius: 10px; background: rgba(127,127,127,.06); padding: 10px 12px; }
+#month-report .mr-tiles .mr-stat b { font-size: 16px; }
+@media (max-width: 900px) {
+  #month-report .mr-stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  #month-report .mr-stats .mr-stat { border-left: 0; border-top: 1px solid var(--border, rgba(127,127,127,.18)); }
+  #month-report .mr-cols { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  #month-report .mr-heroes { grid-template-columns: 1fr; }
+  #month-report .mr-hero b { font-size: 23px; }
+  #month-report .mr-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #month-report .mr-bar-row { grid-template-columns: 92px minmax(0,1fr) 96px; gap: 8px; }
+  #month-report .mr-bar-val span { display:none; }
+}
