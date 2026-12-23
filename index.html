@@ -976,6 +976,19 @@
         #monthlyReportBox .mr-card-body ol li::before, #monthlyReportBox .mr-card-advice ol li::before, #monthlyReportBox .mr-card-steps ol li::before { background: transparent; color: inherit; border: 1px solid currentColor; opacity: .7; font-weight: 600; }
         #monthlyReportBox .mr-verdict, #monthlyReportBox .mr-verdict.v-sehat, #monthlyReportBox .mr-verdict.v-waspada, #monthlyReportBox .mr-verdict.v-bahaya { background: transparent; border: 1px solid currentColor; color: inherit; opacity: .8; }
         #monthlyReportBox .mr-verdict.v-bahaya { color: #dc2626; opacity: 1; }
+        #monthlyReportBox .mr-ai-grid { gap: 16px; }
+        #monthlyReportBox .mr-card, #monthlyReportBox .mr-card-sum, #monthlyReportBox .mr-card-health, #monthlyReportBox .mr-card-advice, #monthlyReportBox .mr-card-strategy, #monthlyReportBox .mr-card-target, #monthlyReportBox .mr-card-steps { border: 1px solid var(--card-border); border-top: 1px solid var(--card-border); border-radius: 12px; padding: 20px 24px 18px; box-shadow: none; }
+        #monthlyReportBox .mr-card header { gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--card-border); }
+        #monthlyReportBox .mr-card header h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+        #monthlyReportBox .mr-card-ico, #monthlyReportBox .mr-card-health .mr-card-ico, #monthlyReportBox .mr-card-advice .mr-card-ico, #monthlyReportBox .mr-card-strategy .mr-card-ico, #monthlyReportBox .mr-card-target .mr-card-ico, #monthlyReportBox .mr-card-steps .mr-card-ico { width: auto; height: auto; border: 0; border-radius: 0; background: transparent; opacity: .55; }
+        #monthlyReportBox .mr-card-body { font-size: 14.5px; line-height: 1.7; }
+        #monthlyReportBox .mr-card-body li, #monthlyReportBox .mr-card-body li:first-child { border-top: 0; padding: 5px 0 5px 18px; }
+        #monthlyReportBox .mr-card-body ul li::before, #monthlyReportBox .mr-card-body ul li:first-child::before { left: 2px; top: 16px; width: 5px; height: 5px; opacity: .35; }
+        #monthlyReportBox .mr-card-body ol li, #monthlyReportBox .mr-card-body ol li:first-child { padding-left: 34px; }
+        #monthlyReportBox .mr-card-body ol li::before, #monthlyReportBox .mr-card-body ol li:first-child::before, #monthlyReportBox .mr-card-advice ol li::before, #monthlyReportBox .mr-card-steps ol li::before { content: counter(mr, decimal-leading-zero); top: 6px; width: auto; height: auto; border: 0; border-radius: 0; background: transparent; color: inherit; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; opacity: .45; display: block; }
+        #monthlyReportBox .mr-card-body b { font-weight: 650; }
+        #monthlyReportBox .mr-verdict, #monthlyReportBox .mr-verdict.v-sehat, #monthlyReportBox .mr-verdict.v-waspada, #monthlyReportBox .mr-verdict.v-bahaya { font-size: 11px; letter-spacing: .08em; padding: 3px 10px; border: 1px solid currentColor; background: transparent; opacity: .75; }
+        #monthlyReportBox .mr-verdict.v-bahaya { color: #dc2626; opacity: 1; }
         @media print { body.printing-mr #monthlyReportBox .mr-card { break-inside: avoid; } }
         @media print {
             body.printing-mr * { visibility: hidden !important; }
