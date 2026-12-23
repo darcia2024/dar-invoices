@@ -9000,6 +9000,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             } else if (force && d) showToast(d.error.toUpperCase());
             const note = document.getElementById('mayarSyncNote');
             if (note) note.outerHTML = mayarSyncNote();
+            if (typeof renderBankGroupTotals === 'function') renderBankGroupTotals();
         }
         // Every payment received on Mayar becomes an income record in its own month (net of
         // Mayar's fee, which is what lands in the wallet). bankAdd stays 0: the Mayar card already
@@ -10657,7 +10658,8 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             el.hidden = false;
             el.innerHTML = `
                 <div class="bgt-item"><span class="bank-group-chip is-bisnis">Bisnis</span><b>${formatIDR(sum('bisnis'))}</b><small>Mandiri, Mayar</small></div>
-                <div class="bgt-item"><span class="bank-group-chip is-pribadi">Pribadi</span><b>${formatIDR(sum('pribadi'))}</b><small>Jago, tunai, e-wallet, darurat</small></div>
+                <div class="bgt-item"><span class="bank-group-chip is-pribadi">Pribadi</span><b>${formatIDR(sum('pribadi'))}</b><small>Jago, e-wallet, darurat</small></div>
+                ${isBankKey('mayar') ? `<div class="bgt-item"><span class="bank-group-chip is-bisnis">Mayar</span><b>${formatIDR(Number(bankBalances.mayar) || 0)}</b><small>${typeof mayarInfo !== 'undefined' && mayarInfo && typeof mayarInfo.total === 'number' ? `Siap cair ${formatIDR(mayarInfo.active || 0)} · pending ${formatIDR(mayarInfo.pending || 0)}` : 'Saldo Mayar Wallet'}</small></div>` : ''}
                 ${salaryEnabled() ? `<div class="bgt-item bgt-gaji${done ? ' is-done' : ''}"><span class="bgt-gaji-label">Gaji ${escapeHTML(label)}</span><b>${formatIDR(paid)} <small>/ ${formatIDR(need)}</small></b>
                     <div class="bank-progress-bar"><div class="bank-progress-fill" style="width:${need ? Math.min(100, Math.round(paid / need * 100)) : 0}%"></div></div>
                     ${done ? '<small>Lunas, aman sebulan</small>' : document.documentElement.classList.contains('is-limited') ? '' : `<button type="button" class="bank-copy-btn is-gaji" onclick="openGajian()">Gajian ${formatIDR(need - paid)}</button>`}</div>` : ''}`;
