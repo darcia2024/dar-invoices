@@ -1522,3 +1522,4 @@ th.actions-col, td.actions-col {
   #month-report .mr-ai-text { font-size: 14px; }
 }
 @media print { body.printing-mr #month-report .mr-card { break-inside: avoid; } }
+#month-report .mr-card-body li { max-width: none; }
