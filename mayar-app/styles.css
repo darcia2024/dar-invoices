@@ -1478,3 +1478,12 @@ th.actions-col, td.actions-col {
 #month-report .mr-stat b .mr-of { display:inline; font-size: 13px; }
 #month-report .mr-bar-row { grid-template-columns: 118px minmax(0,1fr) 156px; }
 @media (max-width: 640px) { #month-report .mr-bar-row { grid-template-columns: 92px minmax(0,1fr) 104px; } }
+@media (max-width: 640px) {
+  #month-report .mr-bar-row { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "label val" "bar bar"; row-gap: 5px; column-gap: 8px; }
+  #month-report .mr-bar-label { grid-area: label; }
+  #month-report .mr-bar-val { grid-area: val; }
+  #month-report .mr-bar-val span { display:inline; }
+  #month-report .mr-bar-track { grid-area: bar; height: 6px; }
+  #month-report .mr-bars { gap: 12px; }
+  #month-report .mr-stats .mr-stat:last-child { grid-column: 1 / -1; }
+}
