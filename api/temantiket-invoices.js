@@ -7,10 +7,14 @@ const crypto = require("crypto");
 const { redisCommand } = require("./_session");
 const { FEED_KEY, cleanInvoices } = require("./_temantiket");
 
-function authorized(req) {
-  const secret = process.env.DAR_SYNC_SECRET;
+const { recordWiseIncome } = require("./_wise-income");
+
+// ?kind=wise (rewritten from /api/wise-income): Wise payments sent by the Gmail script, with
+// "Authorization: Bearer <WISE_SYNC_SECRET>". Lives here because the Vercel plan allows 12 functions.
+function authorized(req, name = "DAR_SYNC_SECRET") {
+  const secret = process.env[name];
   if (!secret || secret.length < 32) {
-    const error = new Error("DAR_SYNC_SECRET belum diatur di Vercel (minimal 32 karakter)");
+    const error = new Error(`${name} belum diatur di Vercel (minimal 32 karakter)`);
     error.statusCode = 503;
     throw error;
   }
@@ -32,6 +36,13 @@ module.exports = async function handler(req, res) {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST");
       return res.status(405).json({ error: "Method not allowed" });
+    }
+    if (req.query && req.query.kind === "wise") {
+      if (!authorized(req, "WISE_SYNC_SECRET")) return res.status(401).json({ error: "Unauthorized" });
+      const wbody = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+      const items = Array.isArray(wbody && wbody.items) ? wbody.items.slice(0, 200) : null;
+      if (!items) return res.status(400).json({ error: "Data tidak valid" });
+      return res.status(200).json(await recordWiseIncome(items));
     }
     if (!authorized(req)) return res.status(401).json({ error: "Unauthorized" });
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;

@@ -8596,7 +8596,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
                     return `
                     <button type="button" class="log-row is-income" onclick="deleteIncomeLog('${escapeHTML(x.id)}')" title="Klik untuk hapus">
                         <span class="log-row-main">
-                            <span class="log-row-title">${escapeHTML(x.note || 'Pemasukan')}${x.source === 'scan' ? ' <em class="log-scan-tag">scan</em>' : x.source === 'mayar' ? ' <em class="log-scan-tag">otomatis</em>' : ''}</span>
+                            <span class="log-row-title">${escapeHTML(x.note || 'Pemasukan')}${x.source === 'scan' ? ' <em class="log-scan-tag">scan</em>' : x.source === 'mayar' ? ' <em class="log-scan-tag">otomatis</em>' : x.source === 'wise' ? ' <em class="log-scan-tag">Wise · otomatis</em>' : ''}</span>
                             <span class="log-row-pos">${escapeHTML(formatShortDate(x.date))}${isBankKey(x.bankKey) ? ' · ke ' + escapeHTML(bankNameOf(x.bankKey)) : ' · tunai'}${inv ? ' · invoice ' + escapeHTML(inv.name) : ''}</span>
                         </span>
                         <span class="log-row-amount">+${formatIDR(x.amount)}</span>
