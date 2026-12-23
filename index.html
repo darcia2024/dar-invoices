@@ -10476,16 +10476,26 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             try {
                 let konteks = {};
                 try { konteks = JSON.parse(buildAssistantContext()); } catch (e) {}
-                const response = await fetch('/api/assistant', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({ mode: 'laporan', messages: [{ role: 'user', content: `Buat laporan bulanan ${monthLabelOf(m)} lengkap dengan nasihat keuangan dan strategi bisnis.` }], context: JSON.stringify({ laporan_bulan: monthlyReportData(m), konteks }) })
-                });
-                if (response.status === 401) { window.location.replace(DASHBOARD_HOME); return; }
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(data.error || 'AI lagi error. Coba lagi.');
-                try { localStorage.setItem('dar-mr-ai-' + m, JSON.stringify({ text: data.reply || '', at: Date.now() })); } catch (e) {}
+                const context = JSON.stringify({ laporan_bulan: monthlyReportData(m), konteks });
+                // Two halves asked together, so each answer is short enough to finish in time.
+                const halves = [
+                    'Ringkasan bulan ini, Kesehatan keuangan, Nasihat keuangan',
+                    'Strategi bisnis, Target bulan depan, 3 langkah minggu ini'
+                ];
+                const ask = async sections => {
+                    const response = await fetch('/api/assistant', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ mode: 'laporan', messages: [{ role: 'user', content: `Laporan bulanan ${monthLabelOf(m)}. Tulis hanya bagian: ${sections}.` }], context })
+                    });
+                    if (response.status === 401) { window.location.replace(DASHBOARD_HOME); throw new Error('Sesi habis.'); }
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || 'AI lagi error. Coba lagi.');
+                    return String(data.reply || '').replace(/\n*\(Jawabannya kepanjangan[\s\S]*$/, '').trim();
+                };
+                const parts = await Promise.all(halves.map(ask));
+                try { localStorage.setItem('dar-mr-ai-' + m, JSON.stringify({ text: parts.join('\n\n'), at: Date.now() })); } catch (e) {}
                 renderMonthlyReport();
                 if (typeof loadAiCredit === 'function') loadAiCredit(false);
             } catch (e) {
