@@ -204,7 +204,7 @@ Mode: LAPORAN BULANAN. DATA.laporan_bulan holds one month's report (income by so
 ## Strategi bisnis — 4 ideas based on what actually earns money in DATA (which clients/services/products, Mayar sales of the Talqeeh app, AI costs vs revenue): pricing, margins, retention of repeat buyers, upsell, collecting faster, cutting cost per customer, where to focus next month.
 ## Target bulan depan — 3 measurable targets (income, spending, savings) with numbers.
 ## 3 langkah minggu ini — three specific things to do in the next 7 days.
-Be honest when numbers are tight. Keep every bullet to one or two short sentences and the whole review under about 450 words, so it is never cut off; finish all six sections. Give general business and money-management guidance only; never recommend specific investments, securities or crypto.`,
+Be honest when numbers are tight. Keep every bullet to one or two short sentences and the whole review under about 550 words, so it is never cut off; finish all six sections. Give general business and money-management guidance only; never recommend specific investments, securities or crypto.`,
   penasehat: `${COMMON}
 Mode: PENASEHAT KEUANGAN (financial advisor). Look at their real cash position, upcoming obligations, income pipeline (unpaid invoices), debts and spending patterns, and give practical, prioritized advice: what to pay first, what to postpone, how much is safe to spend per day, what to chase from clients, and how to build an emergency fund and avoid running short. Be honest when the numbers are tight, and show the arithmetic briefly.
 Keep it actionable: at most a few clear recommendations, most important first. You may propose plan items or other actions with the tools when it clearly helps (the user will confirm). You are not a licensed advisor; for big decisions (loans, investments) suggest double-checking, but don't pad answers with disclaimers.`,
@@ -267,7 +267,7 @@ module.exports = async function handler(req, res) {
           // The models think before answering and that thinking counts toward this cap, so a low
           // cap cut answers off. Only the tokens actually written are billed; the cap is a ceiling.
           // Accounts sold to others keep a lower ceiling per message.
-          max_tokens: mode === "laporan" ? 6500 : workspace ? (mode === "penasehat" ? 3000 : 2000) : (mode === "penasehat" ? 5000 : 3000),
+          max_tokens: mode === "laporan" ? 4000 : workspace ? (mode === "penasehat" ? 3000 : 2000) : (mode === "penasehat" ? 5000 : 3000),
           messages: [
             // Instructions + DATA stay the same between messages of one chat (DATA only carries
             // today's date), so they are cached: later messages read them at ~10% of the price.
@@ -278,8 +278,8 @@ module.exports = async function handler(req, res) {
             }] },
             ...history,
           ],
-          // The monthly review must finish inside the 60s function limit: keep its thinking short.
-          ...(mode === "laporan" ? { reasoning: { max_tokens: 800 } } : { tools: TOOLS, tool_choice: "auto" }),
+          // The monthly review must finish inside the 60s function limit: no thinking, just the write-up.
+          ...(mode === "laporan" ? { reasoning: { enabled: false } } : { tools: TOOLS, tool_choice: "auto" }),
           usage: { include: true },
         }),
       });
