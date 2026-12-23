@@ -377,9 +377,12 @@ function hideChartTooltip() {
 function moveTooltip(ev) {
   const tooltip = el('chart-tooltip');
   const pad = 14;
+  // Keep the whole tooltip on screen (it used to run off the right edge on phones).
+  const w = tooltip.offsetWidth || 190;
   let x = ev.clientX + pad;
   let y = ev.clientY - 12;
-  if (x + 190 > window.innerWidth) x = ev.clientX - 190;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - pad - w;
+  x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
   if (y < 10) y = ev.clientY + pad;
   tooltip.style.left = `${x}px`;
   tooltip.style.top = `${y}px`;
