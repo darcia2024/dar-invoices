@@ -10421,7 +10421,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
         const BANK_ACCOUNTS = (() => {
             const wanted = window.DAR_WS && Array.isArray(window.DAR_WS.banks) && window.DAR_WS.banks.length
                 ? window.DAR_WS.banks
-                : ['mandiri', 'jago', 'blu', 'line', 'gopay', 'dana', 'mayar', 'tunai', 'darurat'];
+                : ['mandiri', 'jago', 'blu', 'line', 'gopay', 'dana', 'mayar', 'darurat'];
             return wanted.map(key => ALL_BANK_ACCOUNTS.find(acc => acc.key === key)).filter(Boolean);
         })();
 
