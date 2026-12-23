@@ -1,12 +1,12 @@
-﻿// OpenRouter top-ups recorded on the server, so a top-up is logged even when /dar isn't open.
+// OpenRouter top-ups recorded on the server, so a top-up is logged even when /dar isn't open.
 // The account's total purchased credit only goes up when credit is bought: a rise since the last
 // total seen (bankAccountDetails.openrouter.seenCredits) is logged as spending from the account
-// the last OpenRouter top-up came from (Mandiri by default) at Rp 21.000 per dollar, the rate
+// the last OpenRouter top-up came from (Mandiri by default) at Rp 20.500 per dollar ($10 = Rp 205.000), the rate
 // the bank has charged so far. The entry says "otomatis" so the user can fix the bank or amount.
 const { redisCommand } = require("./_session");
 
 const STATE_KEY = "dar-invoices:billing-state";
-const IDR_PER_USD = 21000;
+const IDR_PER_USD = 20500;
 const DEFAULT_BANK = "mandiri";
 const AUTO_SOURCE = "openrouter-auto";
 

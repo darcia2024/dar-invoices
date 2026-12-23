@@ -675,7 +675,7 @@ function exportCsv() {
 
 // Credit used per day. A report: the money is counted as spending once, at the top-up.
 function renderUsage(data) {
-  const u = data.openrouterUsage || { days: [], monthUsd: 0, monthIdr: 0, idrPerUsd: 21000 };
+  const u = data.openrouterUsage || { days: [], monthUsd: 0, monthIdr: 0, idrPerUsd: 20500 };
   const days = u.days || [];
   const shownDays = days.filter((d) => d.date.startsWith(u.monthKey || ''));
   const avg = shownDays.length ? u.monthIdr / shownDays.length : 0;

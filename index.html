@@ -9080,7 +9080,7 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             saveLocalBankBalances();
             persistBillingState();
         }
-        var OPENROUTER_IDR_PER_USD = 21000; // $10 takes Rp 210.000 from the bank, card fees included
+        var OPENROUTER_IDR_PER_USD = 20500; // $10 takes Rp 205.000 from the bank, card fees included
         let orTopUpTries = 0;
         function checkOpenRouterTopUp(d) {
             if (window.DAR_WS || !d || typeof d.totalCredits !== 'number') return;
