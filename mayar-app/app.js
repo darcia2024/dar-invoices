@@ -962,7 +962,8 @@ function renderMonthReport() {
     el('mr-ai').innerHTML = saved
       ? mrAdviceHtml(saved.text) + `<p class="muted-sm">Dibuat ${escapeHtml(fmtDateTimeWib(saved.at))} · pencet "Buat ulang" kalau datanya udah berubah.</p>`
       : '<p class="muted-sm">Belum ada analisis bulan ini. Pencet "Buat analisis": AI baca angka penjualan, biaya AI, dan laba Talqeeh di atas, lalu kasih nasihat keuangan dan strategi bisnis.</p>';
-    el('mr-ai-btn').textContent = saved ? 'Buat ulang' : 'Buat analisis';
+    el('mr-ai-btn').textContent = state.historyLoading ? 'Nunggu data lengkap…' : saved ? 'Buat ulang' : 'Buat analisis';
+    el('mr-ai-btn').disabled = !!state.historyLoading;
   }
 }
 
@@ -982,7 +983,7 @@ function mrAdviceHtml(text) {
 }
 
 async function generateMonthAdvice() {
-  if (!state.data || state.mrBusy) return;
+  if (!state.data || state.mrBusy || state.historyLoading) return;
   const m = el('mr-month').value;
   const btn = el('mr-ai-btn');
   state.mrBusy = true;
@@ -1031,6 +1032,9 @@ function printMonthReport() {
 let historyRunId = 0;
 async function loadRemainingHistory(initialCursor) {
   const myRun = ++historyRunId;
+  state.historyLoading = true;
+  renderMonthReport();
+  try {
   let cursor = initialCursor;
   const seen = new Set((state.data?.transactions || []).map((t) => t.id || t.detailId));
 
@@ -1062,6 +1066,9 @@ async function loadRemainingHistory(initialCursor) {
     } catch {
       return;
     }
+  }
+  } finally {
+    if (myRun === historyRunId) { state.historyLoading = false; renderMonthReport(); }
   }
 }
 
