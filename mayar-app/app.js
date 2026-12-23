@@ -1062,7 +1062,8 @@ async function loadRemainingHistory(initialCursor) {
         renderTable();
         renderMonthReport();
       }
-      cursor = body.hasMore && added > 0 ? body.nextCursor : null;
+      cursor = body.hasMore ? body.nextCursor : null;
+      if (!body.hasMore) state.historyComplete = true;
     } catch {
       return;
     }
@@ -1098,6 +1099,15 @@ async function loadOverview(force = false) {
     }
     state.seenPaidIds = currentPaidIds;
 
+    // Keep the older history already loaded, so a refresh doesn't drop back to the first page
+    // (that made the month's totals jump around every 30 seconds).
+    if (state.data && Array.isArray(state.data.transactions)) {
+      const fresh = new Set(data.transactions.map((t) => t.id || t.detailId));
+      for (const t of state.data.transactions) {
+        if (!fresh.has(t.id || t.detailId)) data.transactions.push(t);
+      }
+      data.transactions.sort((a, b) => b.createdAt - a.createdAt);
+    }
     recomputeAggregates(data); // adds the Wise income to the server's Mayar-only totals
     state.data = data;
     state.countdown = REFRESH_INTERVAL_SEC;
@@ -1109,7 +1119,7 @@ async function loadOverview(force = false) {
     renderOpenRouter(data);
     renderUsage(data);
     renderMonthReport();
-    if (data.pagination && data.pagination.hasMorePaid && data.pagination.nextPaidCursor) {
+    if (!state.historyComplete && data.pagination && data.pagination.hasMorePaid && data.pagination.nextPaidCursor) {
       loadRemainingHistory(data.pagination.nextPaidCursor);
     }
   } catch (err) {
