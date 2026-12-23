@@ -893,7 +893,8 @@ function monthReportData(data, m) {
   const usage = sum(usageDays, (d) => d.idr);
   const income = net + wiseTotal;
   const byPlan = {};
-  paid.forEach((t) => { const k = t.plan || 'Lainnya'; byPlan[k] = byPlan[k] || { paket: k, terjual: 0, omzet: 0 }; byPlan[k].terjual++; byPlan[k].omzet += t.amount; });
+  // Most Mayar rows carry no product label, so unlabeled sales are grouped by price.
+  paid.forEach((t) => { const k = t.plan || `Harga ${fmtRp(t.amount)}`; byPlan[k] = byPlan[k] || { paket: k, terjual: 0, omzet: 0 }; byPlan[k].terjual++; byPlan[k].omzet += t.amount; });
   const buyers = {};
   paid.forEach((t) => { const k = (t.email || t.customerName || '').toLowerCase(); if (k) buyers[k] = (buyers[k] || 0) + 1; });
   const buyerCounts = Object.values(buyers);
@@ -947,7 +948,7 @@ function renderMonthReport() {
       ${kpi('Pembeli', d.pembeli_unik.toLocaleString('id-ID'), `${d.pembeli_beli_lagi} beli lebih dari sekali · biaya AI/transaksi ${fmtRp(d.biaya_ai_per_transaksi || 0)}`)}
     </div>
     <div class="mr-cols">
-      <div><h4>Penjualan per paket</h4>${d.per_paket.length ? `<ul class="mr-list">${d.per_paket.map((x) => `<li><span>${escapeHtml(x.paket)} <span class="muted-sm">×${x.terjual}</span></span><span class="mono">${fmtRp(x.omzet)}</span></li>`).join('')}${d.wise ? `<li><span>Wise <span class="muted-sm">×${d.transaksi_wise}</span></span><span class="mono">${fmtRp(d.wise)}</span></li>` : ''}</ul>` : '<p class="muted-sm">Belum ada penjualan.</p>'}</div>
+      <div><h4>Penjualan per paket / harga</h4>${d.per_paket.length ? `<ul class="mr-list">${d.per_paket.map((x) => `<li><span>${escapeHtml(x.paket)} <span class="muted-sm">×${x.terjual}</span></span><span class="mono">${fmtRp(x.omzet)}</span></li>`).join('')}${d.wise ? `<li><span>Wise <span class="muted-sm">×${d.transaksi_wise}</span></span><span class="mono">${fmtRp(d.wise)}</span></li>` : ''}</ul>` : '<p class="muted-sm">Belum ada penjualan.</p>'}</div>
       <div><h4>Catatan bulan ini</h4><ul class="mr-list">
         <li><span>Omzet kotor Mayar</span><span class="mono">${fmtRp(d.omzet_mayar)}</span></li>
         <li><span>Hari ada penjualan</span><span class="mono">${d.hari_ada_penjualan}</span></li>
