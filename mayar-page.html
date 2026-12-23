@@ -207,6 +207,28 @@
         <div id="tx-pager" class="tx-pager" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-top:14px"></div>
       </section>
 
+      <!-- Laporan bulanan Talqeeh + analisis AI -->
+      <section class="ledger-section" id="month-report">
+        <div class="panel-head table-head">
+          <div>
+            <h2>Laporan Bulanan Talqeeh</h2>
+            <p class="muted-sm">Penjualan, biaya AI, dan laba satu bulan · Wise ikut dihitung</p>
+          </div>
+          <div class="mr-controls">
+            <select id="mr-month" aria-label="Pilih bulan laporan"></select>
+            <button class="btn-ghost" id="mr-print" type="button">Cetak / PDF</button>
+          </div>
+        </div>
+        <div id="mr-body"><p class="muted-sm">Memuat laporan...</p></div>
+        <div class="mr-ai">
+          <div class="mr-ai-head">
+            <div><b>Analisis AI</b> <span class="muted-sm">· nasihat keuangan &amp; strategi bisnis Talqeeh</span></div>
+            <button class="btn btn-primary" id="mr-ai-btn" type="button">Buat analisis</button>
+          </div>
+          <div id="mr-ai" class="mr-ai-text"></div>
+        </div>
+      </section>
+
       <!-- OpenRouter daily usage (report only; spending is counted at the top-up) -->
       <section class="ledger-section" id="usage-section">
         <div class="panel-head table-head">

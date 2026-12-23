@@ -868,6 +868,165 @@ function recomputeAggregates(data) {
   data.byPlan = Array.from(planMap.values()).sort((a, b) => b.gross - a.gross);
 }
 
+// ---- Laporan bulanan Talqeeh: one month's sales, AI cost and profit + an AI business review ----
+function monthKeyOf(dateStr) { return String(dateStr || '').slice(0, 7); }
+function monthLabel(key) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+function prevMonth(key) {
+  const [y, m] = key.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+function monthReportData(data, m) {
+  const txs = (data.transactions || []).filter((t) => monthKeyOf(t.dateWib || '') === m);
+  const paid = txs.filter((t) => t.status === 'paid');
+  const unpaid = txs.filter((t) => t.status !== 'paid');
+  const wise = (data.wise?.items || []).filter((w) => monthKeyOf(w.date) === m);
+  const sum = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+  const gross = sum(paid, (t) => t.amount), fee = sum(paid, (t) => t.fee), net = sum(paid, (t) => t.net);
+  const wiseTotal = sum(wise, (w) => w.amount);
+  const orItems = (data.openrouter?.items || []).filter((i) => monthKeyOf(i.dateWib) === m);
+  const topUp = sum(orItems, (i) => i.idr);
+  const usageDays = (data.openrouterUsage?.days || []).filter((d) => monthKeyOf(d.date) === m);
+  const usage = sum(usageDays, (d) => d.idr);
+  const income = net + wiseTotal;
+  const byPlan = {};
+  paid.forEach((t) => { const k = t.plan || 'Lainnya'; byPlan[k] = byPlan[k] || { paket: k, terjual: 0, omzet: 0 }; byPlan[k].terjual++; byPlan[k].omzet += t.amount; });
+  const buyers = {};
+  paid.forEach((t) => { const k = (t.email || t.customerName || '').toLowerCase(); if (k) buyers[k] = (buyers[k] || 0) + 1; });
+  const buyerCounts = Object.values(buyers);
+  const daily = {};
+  paid.forEach((t) => { daily[t.dateWib] = (daily[t.dateWib] || 0) + t.amount; });
+  wise.forEach((w) => { daily[w.date] = (daily[w.date] || 0) + w.amount; });
+  const days = Object.entries(daily).sort((a, b) => b[1] - a[1]);
+  const methods = {};
+  paid.forEach((t) => { const k = t.paymentMethod || t.method || ''; if (k) methods[k] = (methods[k] || 0) + 1; });
+  return {
+    bulan: m, label: monthLabel(m),
+    omzet_mayar: gross, fee_mayar: fee, net_mayar: net, transaksi_lunas: paid.length,
+    wise: wiseTotal, transaksi_wise: wise.length,
+    pemasukan_bersih: income,
+    checkout_belum_bayar: unpaid.length, nilai_belum_bayar: sum(unpaid, (t) => t.amount),
+    konversi_persen: txs.length ? Math.round(paid.length / txs.length * 100) : null,
+    openrouter_topup: topUp, jumlah_topup: orItems.length, pemakaian_ai: usage, hari_data_pemakaian: usageDays.length,
+    laba: income - topUp, margin_persen: income ? Math.round((income - topUp) / income * 100) : null,
+    biaya_ai_per_transaksi: paid.length ? Math.round(topUp / paid.length) : null,
+    rata_rata_order: paid.length ? Math.round(gross / paid.length) : null,
+    pembeli_unik: buyerCounts.length, pembeli_beli_lagi: buyerCounts.filter((n) => n > 1).length,
+    hari_terbaik: days[0] ? { tanggal: days[0][0], pemasukan: days[0][1] } : null,
+    hari_ada_penjualan: days.length,
+    per_paket: Object.values(byPlan).sort((a, b) => b.omzet - a.omzet),
+    metode_bayar: methods,
+  };
+}
+
+function renderMonthReport() {
+  const data = state.data;
+  const sel = el('mr-month');
+  if (!data || !sel) return;
+  const keys = new Set([monthKeyOf(data.todayWib)]);
+  (data.transactions || []).forEach((t) => t.dateWib && keys.add(monthKeyOf(t.dateWib)));
+  (data.openrouter?.items || []).forEach((i) => i.dateWib && keys.add(monthKeyOf(i.dateWib)));
+  const months = [...keys].filter(Boolean).sort().reverse();
+  const chosen = sel.value && months.includes(sel.value) ? sel.value : months[0];
+  const optHtml = months.map((k) => `<option value="${k}"${k === chosen ? ' selected' : ''}>${escapeHtml(monthLabel(k))}</option>`).join('');
+  if (sel.innerHTML !== optHtml) sel.innerHTML = optHtml;
+  const d = monthReportData(data, chosen);
+  const p = monthReportData(data, prevMonth(chosen));
+  const vs = (now, before) => before ? ` · ${now >= before ? '▲' : '▼'} ${Math.abs(Math.round((now - before) / before * 100))}% vs ${escapeHtml(monthLabel(prevMonth(chosen)))}` : '';
+  const kpi = (label, value, sub, cls = '') => `<div class="mr-kpi"><span>${label}</span><b class="${cls}">${value}</b><small>${sub}</small></div>`;
+  el('mr-body').innerHTML = `
+    <div class="mr-kpis">
+      ${kpi('Pemasukan bersih', fmtRp(d.pemasukan_bersih), `Mayar net ${fmtRp(d.net_mayar)} + Wise ${fmtRp(d.wise)}${vs(d.pemasukan_bersih, p.pemasukan_bersih)}`, 'cell-income')}
+      ${kpi('Biaya AI (top-up)', fmtRp(d.openrouter_topup), `${d.jumlah_topup}× top-up · pemakaian ${fmtRp(d.pemakaian_ai)}`, 'cell-expense')}
+      ${kpi('Laba', fmtRp(d.laba), d.margin_persen == null ? '-' : `margin ${d.margin_persen}%${vs(d.laba, p.laba)}`, d.laba >= 0 ? 'cell-income' : 'cell-expense')}
+      ${kpi('Transaksi lunas', d.transaksi_lunas.toLocaleString('id-ID'), `rata-rata ${fmtRp(d.rata_rata_order || 0)} · fee ${fmtRp(d.fee_mayar)}`)}
+      ${kpi('Konversi checkout', d.konversi_persen == null ? '-' : d.konversi_persen + '%', `${d.checkout_belum_bayar} belum bayar (${fmtRp(d.nilai_belum_bayar)})`)}
+      ${kpi('Pembeli', d.pembeli_unik.toLocaleString('id-ID'), `${d.pembeli_beli_lagi} beli lebih dari sekali · biaya AI/transaksi ${fmtRp(d.biaya_ai_per_transaksi || 0)}`)}
+    </div>
+    <div class="mr-cols">
+      <div><h4>Penjualan per paket</h4>${d.per_paket.length ? `<ul class="mr-list">${d.per_paket.map((x) => `<li><span>${escapeHtml(x.paket)} <span class="muted-sm">×${x.terjual}</span></span><span class="mono">${fmtRp(x.omzet)}</span></li>`).join('')}${d.wise ? `<li><span>Wise <span class="muted-sm">×${d.transaksi_wise}</span></span><span class="mono">${fmtRp(d.wise)}</span></li>` : ''}</ul>` : '<p class="muted-sm">Belum ada penjualan.</p>'}</div>
+      <div><h4>Catatan bulan ini</h4><ul class="mr-list">
+        <li><span>Omzet kotor Mayar</span><span class="mono">${fmtRp(d.omzet_mayar)}</span></li>
+        <li><span>Hari ada penjualan</span><span class="mono">${d.hari_ada_penjualan}</span></li>
+        <li><span>Hari terbaik</span><span class="mono">${d.hari_terbaik ? `${escapeHtml(fmtShortDate(d.hari_terbaik.tanggal))} · ${fmtRp(d.hari_terbaik.pemasukan)}` : '-'}</span></li>
+        <li><span>Pemakaian AI tercatat</span><span class="mono">${d.hari_data_pemakaian} hari</span></li>
+      </ul></div>
+    </div>`;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('dar-mayar-mr-ai-' + chosen) || 'null'); } catch {}
+  if (!state.mrBusy) {
+    el('mr-ai').innerHTML = saved
+      ? mrAdviceHtml(saved.text) + `<p class="muted-sm">Dibuat ${escapeHtml(fmtDateTimeWib(saved.at))} · pencet "Buat ulang" kalau datanya udah berubah.</p>`
+      : '<p class="muted-sm">Belum ada analisis bulan ini. Pencet "Buat analisis": AI baca angka penjualan, biaya AI, dan laba Talqeeh di atas, lalu kasih nasihat keuangan dan strategi bisnis.</p>';
+    el('mr-ai-btn').textContent = saved ? 'Buat ulang' : 'Buat analisis';
+  }
+}
+
+function mrAdviceHtml(text) {
+  const lines = escapeHtml(text || '').split('\n');
+  let html = '', inList = false;
+  for (const line of lines) {
+    const h = line.match(/^\s*#{1,4}\s*(.+)$/);
+    const li = line.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/);
+    if (li && !h) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${li[1]}</li>`; continue; }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (h) html += `<h4>${h[1]}</h4>`;
+    else if (line.trim()) html += `<p>${line}</p>`;
+  }
+  if (inList) html += '</ul>';
+  return html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+}
+
+async function generateMonthAdvice() {
+  if (!state.data || state.mrBusy) return;
+  const m = el('mr-month').value;
+  const btn = el('mr-ai-btn');
+  state.mrBusy = true;
+  btn.disabled = true; btn.textContent = 'Lagi mikir…';
+  el('mr-ai').innerHTML = '<p class="muted-sm">AI lagi baca data dan nyusun analisis, biasanya 20–40 detik…</p>';
+  try {
+    const context = JSON.stringify({
+      catatan: 'Ini laporan bisnis aplikasi Talqeeh (penjualan paket lewat Mayar, plus transfer Wise). Biaya utama = top-up OpenRouter untuk AI di aplikasi. Fokus ke bisnis Talqeeh, bukan keuangan pribadi.',
+      laporan_bulan: monthReportData(state.data, m),
+      bulan_sebelumnya: monthReportData(state.data, prevMonth(m)),
+      saldo_mayar: state.data.balance || null,
+    });
+    const halves = ['Ringkasan bulan ini, Kesehatan keuangan, Nasihat keuangan', 'Strategi bisnis, Target bulan depan, 3 langkah minggu ini'];
+    const ask = async (sections) => {
+      const res = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ mode: 'laporan', messages: [{ role: 'user', content: `Laporan bulanan bisnis Talqeeh ${monthLabel(m)}. Tulis hanya bagian: ${sections}.` }], context }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'AI lagi error. Coba lagi.');
+      return String(body.reply || '').replace(/\n*\(Jawabannya kepanjangan[\s\S]*$/, '').trim();
+    };
+    const parts = await Promise.all(halves.map(ask));
+    try { localStorage.setItem('dar-mayar-mr-ai-' + m, JSON.stringify({ text: parts.join('\n\n'), at: Date.now() })); } catch {}
+    state.mrBusy = false;
+    renderMonthReport();
+  } catch (err) {
+    el('mr-ai').innerHTML = `<p class="cell-expense">${escapeHtml(err.message)}</p>`;
+  } finally {
+    state.mrBusy = false;
+    btn.disabled = false;
+    if (btn.textContent === 'Lagi mikir…') btn.textContent = 'Buat analisis';
+  }
+}
+
+function printMonthReport() {
+  document.body.classList.add('printing-mr');
+  const done = () => { document.body.classList.remove('printing-mr'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1500);
+}
+
 let historyRunId = 0;
 async function loadRemainingHistory(initialCursor) {
   const myRun = ++historyRunId;
@@ -896,6 +1055,7 @@ async function loadRemainingHistory(initialCursor) {
         renderChart(state.data);
         renderPlans(state.data);
         renderTable();
+        renderMonthReport();
       }
       cursor = body.hasMore && added > 0 ? body.nextCursor : null;
     } catch {
@@ -940,6 +1100,7 @@ async function loadOverview(force = false) {
     renderTable();
     renderOpenRouter(data);
     renderUsage(data);
+    renderMonthReport();
     if (data.pagination && data.pagination.hasMorePaid && data.pagination.nextPaidCursor) {
       loadRemainingHistory(data.pagination.nextPaidCursor);
     }
@@ -1084,6 +1245,9 @@ function closeWiseModal() {
 }
 // ?. : a cached older page has no Wise form, and a missing element must not stop the whole page.
 el('btn-wise-add')?.addEventListener('click', openWiseModal);
+el('mr-month')?.addEventListener('change', renderMonthReport);
+el('mr-ai-btn')?.addEventListener('click', generateMonthAdvice);
+el('mr-print')?.addEventListener('click', printMonthReport);
 el('wise-modal-close')?.addEventListener('click', closeWiseModal);
 el('wise-cancel')?.addEventListener('click', closeWiseModal);
 el('wise-modal-backdrop')?.addEventListener('click', closeWiseModal);
