@@ -383,7 +383,9 @@ function moveTooltip(ev) {
   let y = ev.clientY - 12;
   if (x + w > window.innerWidth - 8) x = ev.clientX - pad - w;
   x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+  const h = tooltip.offsetHeight || 90;
   if (y < 10) y = ev.clientY + pad;
+  y = Math.max(8, Math.min(y, window.innerHeight - h - 8));
   tooltip.style.left = `${x}px`;
   tooltip.style.top = `${y}px`;
 }
