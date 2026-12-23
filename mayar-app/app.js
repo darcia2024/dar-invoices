@@ -695,7 +695,7 @@ function renderUsage(data) {
   const t = u.today;
   const todayRow = t ? `
       <tr>
-        <td>${escapeHtml(fmtShortDate(t.date))} <span class="muted-sm">berjalan · per ${escapeHtml(fmtTimeOnlyWib(t.at))}</span></td>
+        <td>${escapeHtml(fmtShortDate(t.date))} <span class="muted-sm">berjalan sampai 02.00 Kairo (hari UTC) · per ${escapeHtml(fmtTimeOnlyWib(t.at))}</span></td>
         <td class="num mono">-</td>
         <td class="num mono">$${Number(t.usd || 0).toFixed(2)}</td>
         <td class="num mono cell-expense">${fmtRp(t.idr)}</td>
