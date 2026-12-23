@@ -1475,3 +1475,6 @@ th.actions-col, td.actions-col {
   #month-report .mr-bar-row { grid-template-columns: 92px minmax(0,1fr) 96px; gap: 8px; }
   #month-report .mr-bar-val span { display:none; }
 }
+#month-report .mr-stat b .mr-of { display:inline; font-size: 13px; }
+#month-report .mr-bar-row { grid-template-columns: 118px minmax(0,1fr) 156px; }
+@media (max-width: 640px) { #month-report .mr-bar-row { grid-template-columns: 92px minmax(0,1fr) 104px; } }
