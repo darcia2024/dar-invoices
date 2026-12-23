@@ -448,10 +448,43 @@ function getFilteredTransactions() {
   });
 }
 
+const TX_PAGE_SIZE = 15;
+let txPage = 0;
+
+function renderPager(total) {
+  const pager = el('tx-pager');
+  if (!pager) return;
+  const pages = Math.ceil(total / TX_PAGE_SIZE);
+  if (pages <= 1) { pager.innerHTML = ''; return; }
+  // Pages shown: first, last, and two around the current one.
+  const nums = [];
+  for (let i = 0; i < pages; i++) {
+    if (i === 0 || i === pages - 1 || Math.abs(i - txPage) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  pager.innerHTML = `
+    <button class="btn btn-xs" type="button" data-page="${txPage - 1}" ${txPage === 0 ? 'disabled' : ''}>‹ Sebelumnya</button>
+    ${nums.map((n) => (n === '…'
+      ? '<span class="muted-sm">…</span>'
+      : `<button class="btn btn-xs${n === txPage ? ' btn-primary' : ''}" type="button" data-page="${n}">${n + 1}</button>`)).join('')}
+    <button class="btn btn-xs" type="button" data-page="${txPage + 1}" ${txPage >= pages - 1 ? 'disabled' : ''}>Berikutnya ›</button>`;
+  pager.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => {
+    txPage = Number(b.getAttribute('data-page'));
+    renderTable();
+    el('tx-tbody').closest('section')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }));
+}
+
 function renderTable() {
-  const rows = getFilteredTransactions();
+  const allRows = getFilteredTransactions();
   const tbody = el('tx-tbody');
-  el('table-count').textContent = `Menampilkan ${rows.length} transaksi`;
+  const pages = Math.max(1, Math.ceil(allRows.length / TX_PAGE_SIZE));
+  txPage = Math.min(Math.max(0, txPage), pages - 1);
+  const rows = allRows.slice(txPage * TX_PAGE_SIZE, (txPage + 1) * TX_PAGE_SIZE);
+  el('table-count').textContent = allRows.length > TX_PAGE_SIZE
+    ? `Menampilkan ${txPage * TX_PAGE_SIZE + 1}–${txPage * TX_PAGE_SIZE + rows.length} dari ${allRows.length} transaksi`
+    : `Menampilkan ${allRows.length} transaksi`;
+  renderPager(allRows.length);
 
   if (!rows.length) {
     tbody.innerHTML = '<tr><td colspan="9" class="table-empty">Tidak ada transaksi yang cocok dengan filter ini.</td></tr>';
@@ -942,6 +975,7 @@ document.querySelectorAll('[data-status]').forEach((btn) => {
     document.querySelectorAll('[data-status]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.statusFilter = btn.getAttribute('data-status');
+    txPage = 0;
     renderTable();
   });
 });
@@ -951,12 +985,14 @@ document.querySelectorAll('[data-range]').forEach((btn) => {
     document.querySelectorAll('[data-range]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.rangeFilter = btn.getAttribute('data-range');
+    txPage = 0;
     renderTable();
   });
 });
 
 el('search-input').addEventListener('input', (ev) => {
   state.search = ev.target.value;
+  txPage = 0;
   renderTable();
 });
 
