@@ -936,6 +936,36 @@
         .mr-ai-text h4 { margin: 16px 0 6px; font-size: 15px; }
         .mr-ai-text ul { margin: 4px 0 8px; padding-left: 20px; }
         .mr-ai-text p { margin: 4px 0; }
+        #monthlyReportBox .mr-ai-text { font-size: 14.5px; line-height: 1.65; }
+        #monthlyReportBox .mr-ai-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-top: 6px; }
+        #monthlyReportBox .mr-card { border: 1px solid var(--card-border); border-top: 4px solid #3b5bdb; border-radius: 12px; padding: 14px 18px 12px; }
+        #monthlyReportBox .mr-card.wide { grid-column: 1 / -1; }
+        #monthlyReportBox .mr-card header { display:flex; align-items:center; gap: 10px; margin-bottom: 8px; }
+        #monthlyReportBox .mr-card header h4 { margin: 0; font-size: 15.5px; flex: 1; }
+        #monthlyReportBox .mr-card-ico { width: 30px; height: 30px; border-radius: 9px; display:grid; place-items:center; font-size: 16px; background: rgba(59,91,219,.12); }
+        #monthlyReportBox .mr-card-body p { margin: 4px 0; }
+        #monthlyReportBox .mr-card-body ul, #monthlyReportBox .mr-card-body ol { margin: 0; padding-left: 0; list-style: none; counter-reset: mr; }
+        #monthlyReportBox .mr-card-body li { position: relative; padding: 8px 0 8px 22px; border-top: 1px dashed var(--card-border); }
+        #monthlyReportBox .mr-card-body li:first-child { border-top: 0; padding-top: 2px; }
+        #monthlyReportBox .mr-card-body ul li::before { content: ''; position: absolute; left: 4px; top: 17px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; }
+        #monthlyReportBox .mr-card-body ul li:first-child::before { top: 11px; }
+        #monthlyReportBox .mr-card-body ol li { counter-increment: mr; padding-left: 32px; }
+        #monthlyReportBox .mr-card-body ol li::before { content: counter(mr); position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%; display:grid; place-items:center; font-size: 12px; font-weight: 700; color: #fff; background: #3b5bdb; }
+        #monthlyReportBox .mr-card-body ol li:first-child::before { top: 1px; }
+        #monthlyReportBox .mr-card-health { border-top-color: #f59e0b; } #monthlyReportBox .mr-card-health .mr-card-ico { background: rgba(245,158,11,.16); }
+        #monthlyReportBox .mr-card-advice { border-top-color: #10b981; } #monthlyReportBox .mr-card-advice .mr-card-ico { background: rgba(16,185,129,.16); } #monthlyReportBox .mr-card-advice ol li::before { background: #10b981; }
+        #monthlyReportBox .mr-card-strategy { border-top-color: #8b5cf6; } #monthlyReportBox .mr-card-strategy .mr-card-ico { background: rgba(139,92,246,.16); }
+        #monthlyReportBox .mr-card-target { border-top-color: #ec4899; } #monthlyReportBox .mr-card-target .mr-card-ico { background: rgba(236,72,153,.14); }
+        #monthlyReportBox .mr-card-steps { border-top-color: #0ea5e9; } #monthlyReportBox .mr-card-steps .mr-card-ico { background: rgba(14,165,233,.16); } #monthlyReportBox .mr-card-steps ol li::before { background: #0ea5e9; }
+        #monthlyReportBox .mr-verdict { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; }
+        #monthlyReportBox .mr-verdict.v-sehat { background: rgba(16,185,129,.16); color: #059669; }
+        #monthlyReportBox .mr-verdict.v-waspada { background: rgba(245,158,11,.18); color: #b45309; }
+        #monthlyReportBox .mr-verdict.v-bahaya { background: rgba(239,68,68,.16); color: #dc2626; }
+        @media (max-width: 760px) {
+            #monthlyReportBox .mr-ai-grid { grid-template-columns: 1fr; }
+            #monthlyReportBox .mr-card { padding: 12px 14px 10px; }
+        }
+        @media print { body.printing-mr #monthlyReportBox .mr-card { break-inside: avoid; } }
         @media print {
             body.printing-mr * { visibility: hidden !important; }
             body.printing-mr #monthlyReportBox, body.printing-mr #monthlyReportBox * { visibility: visible !important; color: #111 !important; }
@@ -10463,8 +10493,45 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             document.getElementById('mrAiBtn').textContent = saved ? 'Buat ulang' : 'Buat analisis';
         }
 
+        // The AI review, one card per "## " section (same look as /dar/mayar).
+        const MR_SECTIONS = [
+            { re: /ringkasan/i, key: 'sum', icon: '📊', wide: true },
+            { re: /kesehatan/i, key: 'health', icon: '🩺' },
+            { re: /nasihat/i, key: 'advice', icon: '💡' },
+            { re: /strategi/i, key: 'strategy', icon: '🚀', wide: true },
+            { re: /target/i, key: 'target', icon: '🎯' },
+            { re: /langkah/i, key: 'steps', icon: '✅' }
+        ];
         function monthlyAdviceHtml(text) {
-            return aiMarkdown(text || '').replace(/<p>#{1,4}\s*(.*?)<\/p>/g, '<h4>$1</h4>');
+            const sections = [];
+            let cur = null;
+            escapeHTML(text || '').split('\n').forEach(line => {
+                const h = line.match(/^\s*#{1,4}\s*(.+)$/);
+                if (h) { cur = { title: h[1].replace(/\*\*/g, '').trim(), lines: [] }; sections.push(cur); return; }
+                if (!cur) { cur = { title: '', lines: [] }; sections.push(cur); }
+                cur.lines.push(line);
+            });
+            const cards = sections.filter(s => s.title || s.lines.some(l => l.trim())).map(s => {
+                const meta = MR_SECTIONS.find(m => m.re.test(s.title)) || { key: 'other', icon: '📝' };
+                const numbered = meta.key === 'steps' || meta.key === 'advice';
+                let body = '', inList = false;
+                s.lines.forEach(line => {
+                    const li = line.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/);
+                    if (li) { if (!inList) { body += numbered ? '<ol>' : '<ul>'; inList = true; } body += `<li>${li[1]}</li>`; return; }
+                    if (inList) { body += numbered ? '</ol>' : '</ul>'; inList = false; }
+                    if (line.trim()) body += `<p>${line}</p>`;
+                });
+                if (inList) body += numbered ? '</ol>' : '</ul>';
+                let badge = '';
+                if (meta.key === 'health') {
+                    const all = s.lines.join(' ').toLowerCase();
+                    const v = /verdict[^a-z]*\**\s*(sehat|waspada|bahaya)/i.exec(all);
+                    const word = v ? v[1].toLowerCase() : /bahaya/.test(all) ? 'bahaya' : /waspada/.test(all) ? 'waspada' : /sehat/.test(all) ? 'sehat' : '';
+                    if (word) badge = `<span class="mr-verdict v-${word}">${word}</span>`;
+                }
+                return `<section class="mr-card mr-card-${meta.key}${meta.wide ? ' wide' : ''}">${s.title ? `<header><span class="mr-card-ico" aria-hidden="true">${meta.icon}</span><h4>${s.title}</h4>${badge}</header>` : ''}<div class="mr-card-body">${body}</div></section>`;
+            });
+            return `<div class="mr-ai-grid">${cards.join('')}</div>`.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
         }
 
         async function generateMonthlyAdvice() {
