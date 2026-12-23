@@ -915,6 +915,33 @@
         }
 
         /* Monthly Financial Revenue & Profit Report Accordion */
+        .mr-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+        .mr-controls select { background: transparent; color: inherit; border: 1px solid var(--card-border); border-radius: 6px; padding: 6px 8px; font: inherit; }
+        .mr-controls select option { color: #111; }
+        .mr-kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin: 6px 0 16px; }
+        .mr-kpi { border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; }
+        .mr-kpi span { display:block; font-size: 12px; opacity: .7; }
+        .mr-kpi b { display:block; font-size: 18px; margin-top: 2px; }
+        .mr-kpi small { display:block; font-size: 11.5px; opacity: .65; margin-top: 2px; }
+        .mr-pos { color: #4ade80; } .mr-neg { color: #f87171; }
+        .mr-cols { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .mr-cols h4 { margin: 4px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+        .mr-list { list-style: none; margin: 0 0 8px; padding: 0; }
+        .mr-list li { display:flex; justify-content:space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--card-border); font-size: 13.5px; }
+        .mr-list li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .mr-muted { opacity: .65; font-size: 12.5px; }
+        .mr-ai { margin-top: 18px; border-top: 1px solid var(--card-border); padding-top: 14px; }
+        .mr-ai-head { display:flex; justify-content:space-between; align-items:center; gap: 10px; flex-wrap: wrap; }
+        .mr-ai-text { margin-top: 10px; line-height: 1.6; font-size: 14px; }
+        .mr-ai-text h4 { margin: 16px 0 6px; font-size: 15px; }
+        .mr-ai-text ul { margin: 4px 0 8px; padding-left: 20px; }
+        .mr-ai-text p { margin: 4px 0; }
+        @media print {
+            body.printing-mr * { visibility: hidden !important; }
+            body.printing-mr #monthlyReportBox, body.printing-mr #monthlyReportBox * { visibility: visible !important; color: #111 !important; }
+            body.printing-mr #monthlyReportBox { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; box-shadow: none !important; border: 0 !important; }
+            body.printing-mr .mr-controls, body.printing-mr #mrAiBtn { display: none !important; }
+        }
         .revenue-report-box {
             background: rgba(23, 20, 16, 0.94);
             border: 1px solid var(--card-border);
@@ -2272,6 +2299,28 @@ body[data-view="offer"] #packSection {
         </div>
         <!-- Comprehensive Financial Report & Money Management Advisory Section (Report View) -->
         <div class="report-only" id="financialReportViewSection">
+            <!-- Laporan bulanan: angka satu bulan + analisis AI (nasihat keuangan & strategi bisnis) -->
+            <div class="revenue-report-box monthly-report-box" id="monthlyReportBox" style="margin-top:0;">
+                <div class="revenue-report-title">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                        <span>Laporan Bulanan</span>
+                    </div>
+                    <div class="mr-controls">
+                        <select id="mrMonth" onchange="renderMonthlyReport()" aria-label="Pilih bulan laporan"></select>
+                        <button type="button" class="bank-copy-btn" onclick="printMonthlyReport()">Cetak / PDF</button>
+                    </div>
+                </div>
+                <div id="mrBody"></div>
+                <div class="mr-ai">
+                    <div class="mr-ai-head">
+                        <div><b>Analisis AI</b> <span class="mr-muted">· nasihat keuangan &amp; strategi bisnis dari data bulan ini</span></div>
+                        <button type="button" class="bank-copy-btn is-gaji" id="mrAiBtn" onclick="generateMonthlyAdvice()">Buat analisis</button>
+                    </div>
+                    <div id="mrAi" class="mr-ai-text"></div>
+                </div>
+            </div>
+
             <!-- Executive Monthly Revenue & Profit Table -->
             <div class="revenue-report-box" style="margin-top:0;">
                 <div class="revenue-report-title">
@@ -10350,9 +10399,115 @@ InsyaAllah komitmen pembayaran tetap saya utamakan dan akan segera saya lunasi. 
             listEl.innerHTML = html || '<div class="debt-empty-state">Nggak ada barang yang cocok.</div>';
         }
 
+        // ---- Laporan bulanan: one month's numbers + an AI review (finance advice & business strategy) ----
+        function monthlyReportData(m) {
+            const inc = (incomeLogs[m] || []).slice();
+            const srcOf = x => x.source === 'mayar' ? 'Mayar (Talqeeh)' : (x.source === 'wise' || /\bwise\b/i.test(x.note || '')) ? 'Wise (Talqeeh)' : x.invoiceId ? 'Invoice klien' : 'Lainnya';
+            const incBy = {};
+            inc.forEach(x => { const k = srcOf(x); incBy[k] = (incBy[k] || 0) + x.amount; });
+            const invIncome = {};
+            inc.filter(x => x.invoiceId).forEach(x => { const it = invoiceItems.find(i => i.id === x.invoiceId); const k = it ? it.name : x.note || x.invoiceId; invIncome[k] = (invIncome[k] || 0) + x.amount; });
+            const logs = logsOf(m);
+            const plans = planItemsOf(m);
+            const posBy = {};
+            logs.forEach(l => { const p = l.posId ? plans.find(x => x.id === l.posId) : null; const k = /openrouter/i.test(l.note || '') ? 'OpenRouter (AI Talqeeh)' : p ? p.name : 'Di luar rencana'; posBy[k] = (posBy[k] || 0) + l.amount; });
+            const sum = a => a.reduce((s, x) => s + x.amount, 0);
+            const incomeTotal = sum(inc), spendTotal = sum(logs);
+            const prev = prevMonthKey(m);
+            const prevIncome = sum(incomeLogs[prev] || []), prevSpend = sum(logsOf(prev));
+            const unpaid = invoiceItems.filter(i => !deletedInvoiceIds.includes(i.id) && !(typeof invoiceIsOfferOnly === 'function' && invoiceIsOfferOnly(i.id)))
+                .map(i => ({ klien: i.name, bulan: i.monthLabel, total: i.gross, sisa: Math.max(0, i.gross - paidAmountOf(i)) })).filter(i => i.sisa > 0).sort((a, b) => b.sisa - a.sisa);
+            const sortDesc = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([nama, total]) => ({ nama, total }));
+            return {
+                bulan: m, label: monthLabelOf(m),
+                pemasukan_total: incomeTotal, pengeluaran_total: spendTotal, selisih: incomeTotal - spendTotal,
+                bulan_lalu: { bulan: prev, pemasukan: prevIncome, pengeluaran: prevSpend },
+                pemasukan_per_sumber: sortDesc(incBy), pemasukan_per_klien: sortDesc(invIncome),
+                pengeluaran_per_pos: sortDesc(posBy), jumlah_transaksi_keluar: logs.length, jumlah_transaksi_masuk: inc.length,
+                rencana: { anggaran: plans.reduce((s, p) => s + (p.planned || 0), 0), terpakai: plans.reduce((s, p) => s + (p.actual || 0), 0) },
+                invoice_belum_lunas: unpaid,
+                saldo_sekarang: Object.fromEntries(BANK_ACCOUNTS.map(a => [a.name, Number(bankBalances[a.key]) || 0])),
+                hutang_piutang: debts.filter(d => (d.amount - (d.paid || 0)) > 0).map(d => ({ jenis: d.type, nama: d.name, sisa: d.amount - (d.paid || 0) }))
+            };
+        }
+
+        function renderMonthlyReport() {
+            const sel = document.getElementById('mrMonth');
+            if (!sel) return;
+            const months = [...new Set([...Object.keys(incomeLogs), ...Object.keys(expenseLogs), currentMonthKey()])].filter(Boolean).sort().reverse();
+            const chosen = sel.value && months.includes(sel.value) ? sel.value : currentMonthKey();
+            sel.innerHTML = months.map(k => `<option value="${k}"${k === chosen ? ' selected' : ''}>${escapeHTML(monthLabelOf(k))}</option>`).join('');
+            const d = monthlyReportData(chosen);
+            const rp = n => formatIDR(Math.round(n || 0)).replace('Rp -', '-Rp ');
+            const delta = (now, before) => before ? `${now >= before ? '▲' : '▼'} ${Math.abs(Math.round((now - before) / before * 100))}% vs ${escapeHTML(monthLabelOf(d.bulan_lalu.bulan))}` : 'belum ada data bulan lalu';
+            const list = (rows, empty) => rows.length ? `<ul class="mr-list">${rows.map(r => `<li><span>${escapeHTML(r.nama || r.klien)}</span><span>${rp(r.total != null && r.sisa == null ? r.total : r.sisa)}</span></li>`).join('')}</ul>` : `<p class="mr-muted">${empty}</p>`;
+            const saldoTotal = Object.values(d.saldo_sekarang).reduce((s, v) => s + v, 0);
+            document.getElementById('mrBody').innerHTML = `
+                <div class="mr-kpis">
+                    <div class="mr-kpi"><span>Pemasukan</span><b class="mr-pos">${rp(d.pemasukan_total)}</b><small>${d.jumlah_transaksi_masuk} catatan · ${delta(d.pemasukan_total, d.bulan_lalu.pemasukan)}</small></div>
+                    <div class="mr-kpi"><span>Pengeluaran</span><b class="mr-neg">${rp(d.pengeluaran_total)}</b><small>${d.jumlah_transaksi_keluar} catatan · ${delta(d.pengeluaran_total, d.bulan_lalu.pengeluaran)}</small></div>
+                    <div class="mr-kpi"><span>Selisih (surplus/defisit)</span><b class="${d.selisih >= 0 ? 'mr-pos' : 'mr-neg'}">${rp(d.selisih)}</b><small>${d.pemasukan_total ? Math.round(d.selisih / d.pemasukan_total * 100) + '% dari pemasukan' : '-'}</small></div>
+                    <div class="mr-kpi"><span>Belum ditagih / belum lunas</span><b>${rp(d.invoice_belum_lunas.reduce((s, i) => s + i.sisa, 0))}</b><small>${d.invoice_belum_lunas.length} invoice</small></div>
+                    <div class="mr-kpi"><span>Saldo semua rekening (sekarang)</span><b>${rp(saldoTotal)}</b><small>anggaran rencana ${rp(d.rencana.anggaran)}</small></div>
+                </div>
+                <div class="mr-cols">
+                    <div><h4>Pemasukan per sumber</h4>${list(d.pemasukan_per_sumber, 'Belum ada pemasukan.')}
+                        ${d.pemasukan_per_klien.length ? `<h4>Invoice yang dibayar</h4>${list(d.pemasukan_per_klien, '')}` : ''}</div>
+                    <div><h4>Pengeluaran per pos</h4>${list(d.pengeluaran_per_pos.slice(0, 12), 'Belum ada pengeluaran.')}</div>
+                    <div><h4>Invoice belum lunas</h4>${list(d.invoice_belum_lunas.slice(0, 8), 'Semua lunas.')}
+                        ${d.hutang_piutang.length ? `<h4>Hutang & piutang</h4><ul class="mr-list">${d.hutang_piutang.map(h => `<li><span>${escapeHTML(h.nama)} <span class="mr-muted">(${escapeHTML(h.jenis)})</span></span><span>${rp(h.sisa)}</span></li>`).join('')}</ul>` : ''}</div>
+                </div>`;
+            const saved = (() => { try { return JSON.parse(localStorage.getItem('dar-mr-ai-' + chosen) || 'null'); } catch (e) { return null; } })();
+            const box = document.getElementById('mrAi');
+            box.innerHTML = saved ? monthlyAdviceHtml(saved.text) + `<p class="mr-muted">Dibuat ${escapeHTML(new Date(saved.at).toLocaleString('id-ID', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }))} Kairo · pencet "Buat ulang" kalau datanya udah berubah.</p>` : '<p class="mr-muted">Belum ada analisis untuk bulan ini. Pencet "Buat analisis": AI baca angka di atas, lalu kasih ringkasan, kesehatan keuangan, nasihat keuangan, strategi bisnis, target bulan depan, dan 3 langkah minggu ini.</p>';
+            document.getElementById('mrAiBtn').textContent = saved ? 'Buat ulang' : 'Buat analisis';
+        }
+
+        function monthlyAdviceHtml(text) {
+            return aiMarkdown(text || '').replace(/<p>#{1,4}\s*(.*?)<\/p>/g, '<h4>$1</h4>');
+        }
+
+        async function generateMonthlyAdvice() {
+            const m = document.getElementById('mrMonth').value || currentMonthKey();
+            const btn = document.getElementById('mrAiBtn');
+            const box = document.getElementById('mrAi');
+            btn.disabled = true; btn.textContent = 'Lagi mikir…';
+            box.innerHTML = '<p class="mr-muted">AI lagi baca data dan nyusun analisis, biasanya 20–40 detik…</p>';
+            try {
+                let konteks = {};
+                try { konteks = JSON.parse(buildAssistantContext()); } catch (e) {}
+                const response = await fetch('/api/assistant', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ mode: 'laporan', messages: [{ role: 'user', content: `Buat laporan bulanan ${monthLabelOf(m)} lengkap dengan nasihat keuangan dan strategi bisnis.` }], context: JSON.stringify({ laporan_bulan: monthlyReportData(m), konteks }) })
+                });
+                if (response.status === 401) { window.location.replace(DASHBOARD_HOME); return; }
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'AI lagi error. Coba lagi.');
+                try { localStorage.setItem('dar-mr-ai-' + m, JSON.stringify({ text: data.reply || '', at: Date.now() })); } catch (e) {}
+                renderMonthlyReport();
+                if (typeof loadAiCredit === 'function') loadAiCredit(false);
+            } catch (e) {
+                box.innerHTML = `<p class="mr-neg">${escapeHTML(e.message)}</p>`;
+            } finally {
+                btn.disabled = false;
+                if (btn.textContent === 'Lagi mikir…') btn.textContent = 'Buat analisis';
+            }
+        }
+
+        function printMonthlyReport() {
+            document.body.classList.add('printing-mr');
+            const done = () => { document.body.classList.remove('printing-mr'); window.removeEventListener('afterprint', done); };
+            window.addEventListener('afterprint', done);
+            window.print();
+            setTimeout(done, 1500);
+        }
+
         function setWorkspaceView(view) {
             document.body.dataset.view = view;
             if (view === 'report') {
+                try { renderMonthlyReport(); } catch (e) { console.error('monthly report', e); }
                 document.getElementById('workspaceTitle').textContent = 'Laporan Keuangan & Advisory';
                 const sub = document.querySelector('.portal-subtitle');
                 if (sub) sub.textContent = 'Performa omset, analisis profit, cadangan likuiditas, dan strategi pengelolaan uang.';
