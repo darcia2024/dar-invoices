@@ -184,16 +184,18 @@ function renderKpis(data) {
   el('kpi-total').textContent = fmtRp(data.balance.total);
 
   el('kpi-today-date').textContent = fmtShortDate(data.todayWib);
-  const todayGrossDisplay = data.summary.todayCount > 0 ? data.summary.todayGross : (data.dailyApi?.tpvCount || 0);
+  const wiseToday = data.summary.wiseToday || 0;
+  const wiseNote = (n) => (n > 0 ? ` · Wise ${fmtRp(n)}` : '');
+  const todayGrossDisplay = data.summary.todayCount > 0 ? data.summary.todayGross : (data.dailyApi?.tpvCount || 0) + wiseToday;
   const todayCountDisplay = data.summary.todayCount > 0 ? data.summary.todayCount : (data.dailyApi?.trxCount || 0);
   el('kpi-today').textContent = fmtRp(todayGrossDisplay);
   el('kpi-today-foot').textContent = data.summary.todayCount > 0
-    ? `${data.summary.todayCount} transaksi lunas · Net ${fmtRp(data.summary.todayNet)}`
-    : `${todayCountDisplay} transaksi lunas (memuat rincian...)`;
+    ? `${data.summary.todayCount} transaksi lunas · Net ${fmtRp(data.summary.todayNet)}${wiseNote(wiseToday)}`
+    : `${todayCountDisplay} transaksi lunas${wiseNote(wiseToday)}${data.dailyApi?.trxCount ? ' (memuat rincian...)' : ''}`;
 
   el('kpi-all').textContent = fmtRp(data.summary.allGross);
   el('kpi-all-foot').textContent =
-    `${data.summary.allPaidCount} lunas · Fee ${fmtRp(data.summary.allFee)} · Net ${fmtRp(data.summary.allNet)}`;
+    `${data.summary.allPaidCount} lunas · Fee ${fmtRp(data.summary.allFee)} · Net ${fmtRp(data.summary.allNet)}${wiseNote(data.summary.wiseAll || 0)}`;
 
   const or = data.openrouter || { count: 0, totalIdr: 0, totalUsd: 0, monthCount: 0, monthIdr: 0, monthUsd: 0, exactCount: 0 };
   el('kpi-or').textContent = fmtRp(or.totalIdr);
@@ -205,12 +207,12 @@ function renderKpis(data) {
   const monthKey = String(data.todayWib || '').slice(0, 7);
   const monthNet = (data.transactions || [])
     .filter((t) => t.status === 'paid' && String(t.dateWib || '').startsWith(monthKey))
-    .reduce((s, t) => s + (t.net || 0), 0);
+    .reduce((s, t) => s + (t.net || 0), 0) + (data.summary.wiseMonth || 0);
   const monthProfit = monthNet - (or.monthIdr || 0);
   el('kpi-profit').textContent = fmtRp(monthProfit);
   const margin = monthNet > 0 ? Math.round((monthProfit / monthNet) * 100) : 0;
   el('kpi-profit-foot').textContent =
-    `Bulan ini: net ${fmtRp(monthNet)} − AI ${fmtRp(or.monthIdr || 0)} · margin ${margin}%`;
+    `Bulan ini: net ${fmtRp(monthNet)}${data.summary.wiseMonth ? ` (Wise ${fmtRp(data.summary.wiseMonth)})` : ''} − AI ${fmtRp(or.monthIdr || 0)} · margin ${margin}%`;
 
   el('unpaid-pill').textContent =
     `${data.summary.unpaidCount} belum bayar (${fmtRp(data.summary.unpaidPotential)})`;
@@ -298,7 +300,7 @@ function renderChart(data) {
       : '';
     const expRect = expH > 0
       ? `<rect x="${ex}" y="${ey}" width="${expW}" height="${expH}" rx="2" class="chart-bar expense"
-          data-date="${escapeHtml(r.date)}" data-gross="${r.gross}" data-net="${r.net}" data-count="${r.count}" data-use="${expVal}" data-useusd="${r.usageUsd || 0}" data-or="${r.openrouterIdr || 0}" data-orusd="${r.openrouterUsd || 0}" />`
+          data-date="${escapeHtml(r.date)}" data-gross="${r.gross}" data-net="${r.net}" data-count="${r.count}" data-use="${expVal}" data-useusd="${r.usageUsd || 0}" data-or="${r.openrouterIdr || 0}" data-orusd="${r.openrouterUsd || 0}" data-wise="${r.wise || 0}" />`
       : '';
     return `
       <g>
@@ -311,7 +313,8 @@ function renderChart(data) {
           data-use="${expVal}"
           data-useusd="${r.usageUsd || 0}"
           data-or="${r.openrouterIdr || 0}"
-          data-orusd="${r.openrouterUsd || 0}" />
+          data-orusd="${r.openrouterUsd || 0}"
+          data-wise="${r.wise || 0}" />
         ${expRect}
         ${lbl}
       </g>
@@ -339,10 +342,12 @@ function renderChart(data) {
       const orUsd = Number(bar.getAttribute('data-orusd') || 0);
       const useIdr = Number(bar.getAttribute('data-use') || 0);
       const useUsd = Number(bar.getAttribute('data-useusd') || 0);
+      const wise = Number(bar.getAttribute('data-wise') || 0);
       tooltip.innerHTML = `
         <strong>${escapeHtml(fmtShortDate(d))} (${escapeHtml(d)})</strong>
-        <div>Mayar Kotor: <span class="mono">${fmtRp(gross)}</span></div>
-        <div>Mayar Net: <span class="mono">${fmtRp(net)}</span> (${count} trx)</div>
+        <div>Mayar Kotor: <span class="mono">${fmtRp(gross - wise)}</span></div>
+        <div>Mayar Net: <span class="mono">${fmtRp(net - wise)}</span> (${count} trx)</div>
+        ${wise > 0 ? `<div>Wise: <span class="mono">${fmtRp(wise)}</span></div><div>Total pemasukan: <span class="mono">${fmtRp(gross)}</span></div>` : ''}
         ${useIdr > 0 ? `<div style="color:var(--pink)">Pemakaian AI: <span class="mono">${fmtRp(useIdr)}</span> ($${useUsd.toFixed(2)})</div>` : ''}
         ${orIdr > 0 ? `<div class="muted-sm">Top-up hari ini: <span class="mono">${fmtRp(orIdr)}</span> ($${orUsd.toFixed(2)})</div>` : ''}
       `;
@@ -760,6 +765,19 @@ function recomputeAggregates(data) {
   data.summary.allFee = paid.reduce((s, t) => s + t.fee, 0);
   data.summary.allNet = paid.reduce((s, t) => s + t.net, 0);
   data.summary.allPaidCount = paid.length;
+  // Wise payments (recorded in /dar) count as income too, with no fee.
+  const wiseItems = data.wise?.items || [];
+  const wiseToday = wiseItems.filter((w) => w.date === todayWib).reduce((s, w) => s + w.amount, 0);
+  const wiseAll = wiseItems.reduce((s, w) => s + w.amount, 0);
+  data.summary.wiseToday = wiseToday;
+  data.summary.wiseTodayCount = wiseItems.filter((w) => w.date === todayWib).length;
+  data.summary.wiseAll = wiseAll;
+  data.summary.wiseCount = wiseItems.length;
+  data.summary.wiseMonth = wiseItems.filter((w) => w.date.startsWith(String(todayWib || '').slice(0, 7))).reduce((s, w) => s + w.amount, 0);
+  data.summary.todayGross += wiseToday;
+  data.summary.todayNet += wiseToday;
+  data.summary.allGross += wiseAll;
+  data.summary.allNet += wiseAll;
   const orTotal = data.openrouter ? Number(data.openrouter.totalIdr || 0) : 0;
   data.summary.profitAllNet = data.summary.allNet - orTotal;
 
@@ -771,6 +789,13 @@ function recomputeAggregates(data) {
     cur.fee += t.fee;
     cur.count += 1;
     dailyMap.set(t.dateWib, cur);
+  }
+  for (const w of wiseItems) {
+    const cur = dailyMap.get(w.date) || { date: w.date, gross: 0, net: 0, fee: 0, count: 0, openrouterIdr: 0, openrouterUsd: 0 };
+    cur.gross += w.amount;
+    cur.net += w.amount;
+    cur.wise = (cur.wise || 0) + w.amount;
+    dailyMap.set(w.date, cur);
   }
   for (const item of (data.openrouter?.items || [])) {
     const dKey = item.dateWib;
@@ -797,6 +822,7 @@ function recomputeAggregates(data) {
     cur.net += t.net;
     planMap.set(k, cur);
   }
+  if (wiseAll > 0) planMap.set('__wise', { plan: 'Wise (transfer ke GoPay)', count: wiseItems.length, gross: wiseAll, net: wiseAll });
   data.byPlan = Array.from(planMap.values()).sort((a, b) => b.gross - a.gross);
 }
 
@@ -862,6 +888,7 @@ async function loadOverview(force = false) {
     }
     state.seenPaidIds = currentPaidIds;
 
+    recomputeAggregates(data); // adds the Wise income to the server's Mayar-only totals
     state.data = data;
     state.countdown = REFRESH_INTERVAL_SEC;
     el('error-banner').classList.add('hidden');
@@ -999,10 +1026,47 @@ el('or-form').addEventListener('submit', async (ev) => {
     toast(`Gagal menyimpan: ${escapeHtml(err.message)}`, 'info');
   }
 });
+function openWiseModal() {
+  el('wise-date').value = String(state.data?.todayWib || new Date().toISOString().slice(0, 10));
+  el('wise-amount').value = '';
+  el('wise-from').value = '';
+  el('wise-modal-backdrop').classList.remove('hidden');
+  el('wise-modal').classList.remove('hidden');
+}
+function closeWiseModal() {
+  el('wise-modal-backdrop').classList.add('hidden');
+  el('wise-modal').classList.add('hidden');
+}
+el('btn-wise-add').addEventListener('click', openWiseModal);
+el('wise-modal-close').addEventListener('click', closeWiseModal);
+el('wise-cancel').addEventListener('click', closeWiseModal);
+el('wise-modal-backdrop').addEventListener('click', closeWiseModal);
+el('wise-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const payload = { kind: 'wise', date: el('wise-date').value, amount: Number(el('wise-amount').value || 0), from: el('wise-from').value.trim() };
+  try {
+    const res = await fetch('/api/mayar-balance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) { window.location.replace('/dar/mayar'); return; }
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || 'Gagal menyimpan');
+    closeWiseModal();
+    toast(`Pemasukan Wise tersimpan: <strong>${fmtRp(out.entry.amount)}</strong>`);
+    loadOverview(true);
+  } catch (err) {
+    toast(`Gagal menyimpan: ${escapeHtml(err.message)}`, 'info');
+  }
+});
+
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     closeDrawer();
     closeOrModal();
+    closeWiseModal();
   }
 });
 

@@ -4,6 +4,7 @@
 // Zero financial secrets or personal receipts are committed to the repo.
 const { hasValidSession, requestWorkspace, redisCommand } = require("./_session");
 const { syncOpenRouterUsage, IDR_PER_USD } = require("./_openrouter-topup");
+const { applyWiseIncome } = require("./_wise-income");
 
 const OPENROUTER_REDIS_KEY = "dar-invoices:openrouter-expenses";
 // The last overview that loaded. api.mayar.id is sometimes slow for minutes; then the page shows
@@ -206,6 +207,31 @@ async function readDarOpenRouterTopUps() {
   }
 }
 
+// Money received through Wise (Talqeeh buyers abroad, paid to GoPay): /dar income entries made by
+// hand ("Wise ..." in the note) or added here. They count as income on this page next to Mayar.
+async function readDarWiseIncome() {
+  try {
+    const raw = await redisCommand(["GET", DAR_STATE_KEY]);
+    if (!raw) return [];
+    const state = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const logs = state && state.incomeLogs && typeof state.incomeLogs === "object" ? state.incomeLogs : {};
+    const items = [];
+    for (const list of Object.values(logs)) {
+      for (const x of Array.isArray(list) ? list : []) {
+        if (!x || !(x.source === "wise" || /\bwise\b/i.test(String(x.note || "")))) continue;
+        const amount = Math.round(num(x.amount, 0));
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? x.date : null;
+        if (amount <= 0 || !date) continue;
+        items.push({ id: String(x.id), date, amount, note: String(x.note || "Wise").slice(0, 100), bank: BANK_LABELS[x.bankKey] || x.bankKey || "-" });
+      }
+    }
+    return items.sort((a, b) => b.date.localeCompare(a.date));
+  } catch (e) {
+    console.error("dar wise read failed:", e.message);
+    return [];
+  }
+}
+
 async function saveOpenRouterStore(store) {
   await redisCommand(["SET", OPENROUTER_REDIS_KEY, JSON.stringify(store)]);
 }
@@ -273,7 +299,7 @@ async function buildOverview(key, force = false) {
 
   // Fast single-wave parallel fetch (~2-4s total) using limit=25 for transactions so Vercel never times out.
   // Older history pages are fetched progressively by the frontend via ?txPage=<cursor>.
-  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore, darTopUps, usageStore] = await Promise.all([
+  const [balSettled, dailySettled, paidSettled, unpaidSettled, orStore, darTopUps, usageStore, wiseItems] = await Promise.all([
     mayarFetchRetry("/hl/v2/balances", key, 8000, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions/daily", key, 8000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
     mayarFetch("/hl/v2/transactions?limit=25", key, 15000).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e })),
@@ -281,6 +307,7 @@ async function buildOverview(key, force = false) {
     readOpenRouterStore(),
     readDarOpenRouterTopUps(),
     syncOpenRouterUsage().catch(() => ({ days: {} })),
+    readDarWiseIncome(),
   ]);
   if (darTopUps.length) {
     orStore.items = [...orStore.items, ...darTopUps].sort((a, b) => num(b.ts, 0) - num(a.ts, 0));
@@ -302,6 +329,7 @@ async function buildOverview(key, force = false) {
     const b = Array.isArray(balancesRes.data) ? balancesRes.data[0] || {} : balancesRes.data || {};
     return {
       ...last,
+      wise: { items: wiseItems },
       balance: {
         active: Math.round(num(b.balanceActive, 0)),
         pending: Math.round(num(b.balancePending, 0)),
@@ -461,6 +489,8 @@ async function buildOverview(key, force = false) {
       monthIdr: Math.round(usageMonthUsd * IDR_PER_USD),
       days: usageDays,
     },
+    // The page adds these to the income totals and the chart (recomputeAggregates in app.js).
+    wise: { items: wiseItems },
     dailySeries,
     byPlan,
     transactions: [...paid, ...unpaid].sort((a, b) => b.createdAt - a.createdAt),
@@ -577,6 +607,21 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "POST") {
       const body = await readBody(req);
+      // A Wise payment typed in on this page: saved as /dar income to GoPay (source "wise").
+      if (body && body.kind === "wise") {
+        const date = String(body.date || "");
+        const amount = Math.round(num(body.amount, 0));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || amount <= 0 || amount > 1e9) return res.status(400).json({ error: "Tanggal dan nominal wajib diisi." });
+        const raw = await redisCommand(["GET", DAR_STATE_KEY]);
+        if (!raw) return res.status(503).json({ error: "Data /dar belum ada." });
+        const st = JSON.parse(raw);
+        const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        const { state: next, added } = applyWiseIncome(st, [{ id, date, amount, currency: "IDR", from: String(body.from || "") }], new Set());
+        if (!added.length) return res.status(400).json({ error: "Gagal mencatat." });
+        await redisCommand(["SET", DAR_STATE_KEY, JSON.stringify(next)]);
+        overviewCache = { ts: 0, payload: null };
+        return res.status(201).json({ ok: true, entry: added[0] });
+      }
       const store = await readOpenRouterStore();
 
       // Batch import (for uploading local openrouter-expenses.json directly to Redis)

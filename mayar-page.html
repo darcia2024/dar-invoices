@@ -39,6 +39,7 @@
         <button class="btn-ghost" id="btn-theme" type="button" title="Ganti tema terang/gelap">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </button>
+        <button class="btn-ghost" id="btn-wise-add" type="button" title="Catat uang masuk lewat Wise (ikut dihitung sebagai pemasukan)">+ Wise</button>
         <button class="btn-ghost" id="btn-export" type="button">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>CSV</span>
@@ -126,7 +127,7 @@
           <div class="panel-head">
             <div>
               <h2>Pemasukan Harian vs OpenRouter</h2>
-              <p class="muted-sm">Biru: pemasukan lunas Mayar · Pink: pemakaian OpenRouter hari itu</p>
+              <p class="muted-sm">Biru: pemasukan lunas Mayar + Wise · Pink: pemakaian OpenRouter hari itu</p>
             </div>
             <div class="tab-group" role="group" aria-label="Rentang grafik">
               <button class="tab-btn active" data-days="7" type="button">7H</button>
@@ -311,6 +312,36 @@
       <div class="modal-actions">
         <button class="btn" type="button" id="or-cancel">Batal</button>
         <button class="btn btn-primary" type="submit">Simpan Catatan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Add Wise income Modal (saved as /dar income to GoPay) -->
+  <div class="drawer-backdrop hidden" id="wise-modal-backdrop"></div>
+  <div class="modal hidden" id="wise-modal" role="dialog" aria-labelledby="wise-modal-title">
+    <div class="drawer-head">
+      <h3 id="wise-modal-title">Catat Pemasukan Wise</h3>
+      <button class="btn" id="wise-modal-close" type="button">Tutup</button>
+    </div>
+    <form class="modal-form" id="wise-form">
+      <div class="field-row">
+        <label class="field">
+          <span>Tanggal (Kairo)</span>
+          <input id="wise-date" type="date" required />
+        </label>
+        <label class="field">
+          <span>Nominal IDR *</span>
+          <input id="wise-amount" type="number" step="1" min="1" placeholder="129000" required />
+        </label>
+      </div>
+      <label class="field">
+        <span>Dari (opsional)</span>
+        <input id="wise-from" type="text" maxlength="60" placeholder="Nama pengirim" />
+      </label>
+      <p class="muted-sm">Masuk ke GoPay di /dar dan ikut dihitung di pemasukan. Hapus atau ubah lewat /dar.</p>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="wise-cancel">Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan</button>
       </div>
     </form>
   </div>
