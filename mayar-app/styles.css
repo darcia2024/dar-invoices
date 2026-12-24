@@ -1225,11 +1225,9 @@ th.actions-col, td.actions-col {
     font-size: 13px;
   }
 
-  /* Native stacked mobile ledger rows (ZERO horizontal scroll!) */
-  .table-scroll {
-    overflow-x: visible;
-  }
-
+  /* Native stacked mobile ledger rows (ZERO horizontal scroll!).
+     .table-scroll keeps its overflow-x: auto, so a table that still ends up too wide
+     scrolls in its own box and never drags the whole page sideways. */
   .table-scroll table,
   .table-scroll tbody {
     display: block;
@@ -1315,6 +1313,43 @@ th.actions-col, td.actions-col {
     padding: 0 9px;
     background: var(--blue-soft);
   }
+
+  /* OpenRouter daily usage rows */
+  #usage-tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date idr"
+      "model usd"
+      "requests requests";
+    gap: 4px 12px;
+    padding: 13px 0;
+    align-items: center;
+  }
+
+  #usage-tbody td {
+    display: block;
+    padding: 0 !important;
+    white-space: normal;
+    min-width: 0;
+    text-align: left !important;
+    overflow-wrap: anywhere;
+  }
+
+  #usage-tbody td.table-empty {
+    grid-column: 1 / -1;
+    text-align: center !important;
+    padding: 28px 8px !important;
+  }
+
+  #usage-tbody td:nth-child(1):not(.table-empty) { grid-area: date; font-weight: 600; font-size: 13px; }
+  #usage-tbody td:nth-child(1) .muted-sm { font-size: 11px; font-weight: 400; }
+  #usage-tbody td:nth-child(2) { grid-area: requests; font-size: 11px; color: var(--text-soft); }
+  #usage-tbody td:nth-child(2)::after { content: " request"; }
+  #usage-tbody td.usage-no-requests { display: none; }
+  #usage-tbody td:nth-child(3) { grid-area: usd; text-align: right !important; font-size: 11.5px; color: var(--text-muted); justify-self: end; }
+  #usage-tbody td:nth-child(4) { grid-area: idr; text-align: right !important; font-size: 13.5px; justify-self: end; }
+  #usage-tbody td:nth-child(5) { grid-area: model; margin: 0; font-size: 11.5px; color: var(--text-soft); }
 
   /* OpenRouter Expense rows */
   #or-tbody tr {
@@ -1402,6 +1437,17 @@ th.actions-col, td.actions-col {
   .toast {
     max-width: none;
   }
+}
+
+/* Small phones: the one-line button row in the header must fit next to the page padding */
+@media (max-width: 400px) {
+  .topbar-actions { gap: 2px; }
+  .topbar-actions .btn-ghost { padding: 0 5px; }
+  .topbar-actions .btn-primary { padding: 0 9px; }
+}
+
+@media (max-width: 350px) {
+  .topbar-actions .btn-primary span { display: none; }
 }
 
 /* Laporan bulanan Talqeeh */
