@@ -126,6 +126,7 @@ const defaultState = {
     prima: "UNPAID",
     "umrahme-dreammecca-desember": "UNPAID",
     fauzan: "UNPAID",
+    ifdoni: "UNPAID",
   },
   dpAmounts: {
     tehumi: 100000,

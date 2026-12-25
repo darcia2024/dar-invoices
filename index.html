@@ -4939,6 +4939,60 @@ body[data-view="offer"] #packSection {
                     <span>Buka Invoice Fauzan</span>
                 </a>
             </div>
+
+            <!-- Ifdoni Global Trade - Logo Card -->
+            <div class="invoice-card" id="card-ifdoni" data-id="ifdoni" data-month="2026-12" data-amount="500000" data-client="ifdoni global trade ifdony logo desain panah dagang 500000 500.000 #inv/ifd/2026/12/001 desember 2026">
+                <div>
+                    <div class="card-top">
+                        <div class="client-title">Ifdoni Global Trade (Logo)</div>
+                        <div class="status-badge-group">
+                            <span class="payment-status-pill status-unpaid" onclick="togglePaymentStatus('ifdoni')">
+                                🔴 BELUM LUNAS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="ref-code">
+                        <span>REF: #INV/IFD/2026/12/001 &bull; Desain Logo</span>
+                        <span class="month-tag">Desember 2026</span>
+                    </div>
+
+                    <div class="project-desc">
+                        Desain logo Panah Dagang, variasi horizontal, vertikal, dan simbol, plus panduan logo online. Total: Rp 500.000.
+                    </div>
+
+                    <div class="slug-box">
+                        <span class="slug-url">invoicesus.vercel.app/dar/ifdoni</span>
+                        <div class="btn-row-flex">
+                            <button class="slug-copy-btn" onclick="copySlug('https://invoicesus.vercel.app/dar/ifdoni')">Salin Link</button>
+                            <button class="slug-copy-btn" style="background:#ffffff; color:#000000;" onclick="copyWaScriptIfdoni()">Salin Script WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Financial Net Profit Breakdown Box -->
+                    <div class="financial-breakdown-box">
+                        <div class="fin-row">
+                            <span class="fin-label">TOTAL INVOICE:</span>
+                            <span class="fin-val">Rp 500.000</span>
+                        </div>
+                        <div class="fin-row">
+                            <span class="fin-label">BIAYA OPERASIONAL:</span>
+                            <span class="fin-val" id="costValIfdoni">Rp 0</span>
+                        </div>
+                        <div class="fin-row net-profit-row">
+                            <span class="fin-label">KEUNTUNGAN BERSIH:</span>
+                            <div class="net-profit-flex">
+                                <span class="net-profit-val" id="profitValIfdoni">Rp 500.000</span>
+                                <button class="edit-profit-btn" onclick="openProfitModal('ifdoni')">Edit profit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/dar/ifdoni" class="action-btn">
+                    <span>Buka Invoice Ifdoni</span>
+                </a>
+            </div>
             <!--/dar-only-->
         </div>
 
@@ -5508,7 +5562,8 @@ body[data-view="offer"] #packSection {
             raudatul: "UNPAID",
             prima: "UNPAID",
             "umrahme-dreammecca-desember": "UNPAID",
-            fauzan: "UNPAID"
+            fauzan: "UNPAID",
+            ifdoni: "UNPAID"
         }/*/dar-only*/;
 
         function getStoredNumber(key, fallback) {
@@ -5977,7 +6032,8 @@ body[data-view="offer"] #packSection {
             { id: "raudatul", name: "Raudatul Janah (Tiket + VOA)", month: "2026-11", monthLabel: "November 2026", gross: 15210000 },
             { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 },
             { id: "umrahme-dreammecca-desember", name: "Dreammecca - Umrahme (Batch Desember - 75 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 2625000 },
-            { id: "fauzan", name: "Fauzan (VOA 2 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 6789500 }
+            { id: "fauzan", name: "Fauzan (VOA 2 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 6789500 },
+            { id: "ifdoni", name: "Ifdoni Global Trade (Logo)", month: "2026-12", monthLabel: "Desember 2026", gross: 500000 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -12743,6 +12799,35 @@ Wassalamu'alaikum Wr. Wb.`;
 
             navigator.clipboard.writeText(waScript).then(() => {
                 showToast("SCRIPT PESAN WA DREAMMECCA DESEMBER BERHASIL DISALIN!");
+            }).catch(() => {
+                showToast("GAGAL MENYALIN SCRIPT");
+            });
+        }
+
+        function copyWaScriptIfdoni() {
+            const waScript = `Assalamu'alaikum 🙏
+
+Berikut invoice untuk desain logo Ifdoni Global Trade:
+
+📋 Rincian:
+• Desain logo (Panah Dagang): Rp 500.000
+• Termasuk variasi horizontal, vertikal, simbol, dan foto profil
+• Termasuk panduan logo dan file siap pakai: https://sympreview.vercel.app/ifdoni
+
+💰 Total: Rp 500.000 (Lima Ratus Ribu Rupiah)
+
+🔗 Link Invoice: https://invoicesus.vercel.app/dar/ifdoni
+🔑 Kode PIN Akses: 0001
+
+💳 Bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
+• Mandiri: 1550010616962
+• Jago: 100598361895
+• GoPay: 081311506025
+
+Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏`;
+
+            navigator.clipboard.writeText(waScript).then(() => {
+                showToast("SCRIPT PESAN WA IFDONI BERHASIL DISALIN!");
             }).catch(() => {
                 showToast("GAGAL MENYALIN SCRIPT");
             });

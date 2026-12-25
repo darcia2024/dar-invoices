@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice #INV/IFD/2026/12/001 · Logo Ifdoni Global Trade</title>
+    <link rel="icon" href="/brand/favicon-64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/brand/invoice.css?v=9">
+    <style>
+        /* The finished logo, shown on the client's own colours */
+        .karya { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 10px; margin-bottom: 28px; }
+        .karya > div { --garis: rgba(255, 255, 255, .07); display: grid; place-items: center; height: 196px; border-radius: 12px; overflow: hidden; background: linear-gradient(var(--garis) 1px, transparent 1px) center / 14px 14px, linear-gradient(90deg, var(--garis) 1px, transparent 1px) center / 14px 14px, #332c2b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .karya > .lime { --garis: rgba(51, 44, 43, .08); background-color: #bbfb07; }
+        .karya span { position: relative; display: block; }
+        .karya span::before, .karya span::after { content: ""; position: absolute; border: 0 dashed rgba(255, 255, 255, .42); }
+        .karya span::before { inset: 0 -400px; border-width: 1px 0; }
+        .karya span::after { inset: -400px 0; border-width: 0 1px; }
+        .karya .lime span::before, .karya .lime span::after { border-color: rgba(51, 44, 43, .5); }
+        .karya img { display: block; width: 100%; height: auto; }
+        .karya .datar { width: 66%; }
+        .karya .tegak { width: 56%; }
+        .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+        .inv-items td { padding: 11px 0; }
+        @media (max-width: 600px) {
+            .karya { gap: 8px; margin-bottom: 20px; }
+            .karya > div { height: 124px; }
+            .karya .datar { width: 74%; }
+            .karya .tegak { width: 64%; }
+        }
+        /* Keeps the PDF on one A4 page */
+        @media print { .inv-meta { margin: 20px 0 18px; } .karya { margin-bottom: 16px; break-inside: avoid; } .karya > div { height: 136px; } .karya .datar { width: 58%; } .karya .tegak { width: 46%; } .inv-items td { padding: 8px 0; } .inv-total { padding: 11px 0 10px; } .inv-pay, .inv-sign { margin-top: 16px; } .inv-sign .sig img { height: 62px; } .inv-notes { margin-top: 14px; padding-top: 10px; } }
+    </style>
+</head>
+<body data-account="1550010616962">
+
+    <div class="inv-gate" id="invGate">
+        <div class="inv-gate-card">
+            <img src="/brand/dar-mascot-128.png" alt="" width="56" height="56">
+            <h1>Invoice untuk Ifdoni Global Trade</h1>
+            <p>Masukkan PIN untuk membuka</p>
+            <input id="invPin" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" aria-label="PIN">
+            <div class="err" id="invPinErr"></div>
+            <button type="button" id="invPinBtn">Buka invoice</button>
+        </div>
+    </div>
+
+    <div class="inv-tools">
+        <button type="button" onclick="copyAccount()">Salin rekening</button>
+        <button type="button" class="primary" onclick="printInvoice()">Simpan PDF / Cetak</button>
+    </div>
+
+    <main class="inv">
+        <header class="inv-head">
+            <div class="inv-brand">
+                <img src="/brand/dar-mascot-128.png" alt="" width="68" height="68">
+                <div><b>DAR</b><small>Invoices</small></div>
+            </div>
+            <div class="inv-title">
+                <h1>Invoice</h1>
+                <div class="no">#INV/IFD/2026/12/001</div>
+                <span class="pill unpaid">Belum dibayar</span>
+            </div>
+        </header>
+
+        <section class="inv-meta">
+            <div>
+                <span class="label">Ditagihkan kepada</span>
+                <strong>Ifdoni Global Trade</strong>
+            </div>
+            <div>
+                <span class="label">Tanggal invoice</span>
+                <strong>25 Desember 2026</strong>
+            </div>
+            <div>
+                <span class="label">Proyek</span>
+                <strong>Desain Logo</strong>
+                <span>Panah Dagang</span>
+            </div>
+        </section>
+
+        <div class="karya">
+            <div><span class="datar"><img src="/dar/ifdoni/logo-horizontal.png" alt="Logo Ifdoni Global Trade horizontal" width="2032" height="492"></span></div>
+            <div class="lime"><span class="tegak"><img src="/dar/ifdoni/logo-vertikal.png" alt="Logo Ifdoni Global Trade vertikal" width="1222" height="1085"></span></div>
+        </div>
+
+        <table class="inv-items">
+            <thead>
+                <tr><th>Rincian</th><th>Harga</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>
+                        <div class="item">Desain logo Ifdoni Global Trade</div>
+                        <div class="desc">Dua opsi konsep, yang dipilih Panah Dagang</div>
+                    </td>
+                    <td class="num">Rp 500.000</td>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="item">Variasi logo</div>
+                        <div class="desc">Horizontal, vertikal, simbol, dan foto profil</div>
+                    </td>
+                    <td class="incl">Termasuk</td>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="item">Panduan logo dan file siap pakai</div>
+                        <div class="desc">Grid, font, warna, aturan pakai, dan 13 file PNG di <a href="https://sympreview.vercel.app/ifdoni" target="_blank" rel="noopener">sympreview.vercel.app/ifdoni</a></div>
+                    </td>
+                    <td class="incl">Termasuk</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="inv-total">
+            <span>Total tagihan</span>
+            <strong class="num">Rp 500.000</strong>
+        </div>
+        <div class="inv-words">lima ratus ribu rupiah</div>
+
+        <section class="inv-pay">
+            <span class="label">Bayar ke salah satu · a.n. <b>Daru Fahmaa Muliawan</b></span>
+            <ul>
+                <li>
+                    <span class="logo"><img src="/bank-logos/mandiri.webp" alt="Bank Mandiri" width="80" height="18"></span>
+                    <span class="row"><span class="acct num">1550010616962</span><button type="button" data-copy="1550010616962" data-label="Nomor Mandiri">Salin</button></span>
+                </li>
+                <li>
+                    <span class="logo"><img src="/bank-logos/jago.svg" alt="Bank Jago" width="80" height="18"></span>
+                    <span class="row"><span class="acct num">100598361895</span><button type="button" data-copy="100598361895" data-label="Nomor Jago">Salin</button></span>
+                </li>
+                <li>
+                    <span class="logo"><img src="/bank-logos/gopay.svg" alt="GoPay" width="80" height="18"></span>
+                    <span class="row"><span class="acct num">081311506025</span><button type="button" data-copy="081311506025" data-label="Nomor GoPay">Salin</button></span>
+                </li>
+            </ul>
+        </section>
+
+        <section class="inv-sign">
+            <div class="from">
+                <span class="label">Dari</span>
+                <strong>Daru Fahmaa Muliawan</strong>
+                <span>Web Developer &amp; Desainer Grafis</span>
+                <span>WA 081311506025</span>
+            </div>
+            <div class="sig">
+                <span class="label">Hormat saya</span>
+                <img src="/brand/ttd-daru.png" alt="Tanda tangan Daru Fahmaa Muliawan" width="58" height="78">
+                <strong>Daru Fahmaa Muliawan</strong>
+            </div>
+        </section>
+        <ul class="inv-notes">
+            <li>Kirim bukti transfer lewat WA 081311506025 setelah membayar. Pembayaran dianggap lunas setelah dana diterima.</li>
+        </ul>
+    </main>
+
+    <script src="/brand/invoice.js?v=3"></script>
+</body>
+</html>

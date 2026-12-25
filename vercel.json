@@ -6,7 +6,8 @@
     { "source": "/bangbabas", "destination": "/dar/bangbabas", "permanent": false },
     { "source": "/raudatul", "destination": "/dar/raudatul", "permanent": false },
     { "source": "/prima", "destination": "/dar/prima", "permanent": false },
-    { "source": "/fauzan", "destination": "/dar/fauzan", "permanent": false }
+    { "source": "/fauzan", "destination": "/dar/fauzan", "permanent": false },
+    { "source": "/ifdoni", "destination": "/dar/ifdoni", "permanent": false }
   ],
   "crons": [
     {
