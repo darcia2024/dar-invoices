@@ -5001,6 +5001,59 @@ body[data-view="offer"] #packSection {
                     <span>Buka Invoice Ifdoni</span>
                 </a>
             </div>
+            <!-- Rotasi Mecca - Branding & Website Card -->
+            <div class="invoice-card" id="card-rotasimecca" data-id="rotasimecca" data-month="2027-01" data-amount="700000" data-client="rotasi mecca rotasimecca haikal branding website domain rotasimecca.com 700000 700.000 #inv/rtm/2027/01/001 januari 2027">
+                <div>
+                    <div class="card-top">
+                        <div class="client-title">Rotasi Mecca (Branding + Website)</div>
+                        <div class="status-badge-group">
+                            <span class="payment-status-pill status-unpaid" onclick="togglePaymentStatus('rotasimecca')">
+                                🔴 BELUM LUNAS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="ref-code">
+                        <span>REF: #INV/RTM/2027/01/001 &bull; Haikal</span>
+                        <span class="month-tag">Januari 2027</span>
+                    </div>
+
+                    <div class="project-desc">
+                        Branding baru dan website Rotasi Mecca, termasuk domain rotasimecca.com 1 tahun. Total: Rp 700.000.
+                    </div>
+
+                    <div class="slug-box">
+                        <span class="slug-url">invoicesus.vercel.app/dar/rotasimecca</span>
+                        <div class="btn-row-flex">
+                            <button class="slug-copy-btn" onclick="copySlug('https://invoicesus.vercel.app/dar/rotasimecca')">Salin Link</button>
+                            <button class="slug-copy-btn" style="background:#ffffff; color:#000000;" onclick="copyWaScriptRotasiMecca()">Salin Script WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Financial Net Profit Breakdown Box -->
+                    <div class="financial-breakdown-box">
+                        <div class="fin-row">
+                            <span class="fin-label">TOTAL INVOICE:</span>
+                            <span class="fin-val">Rp 700.000</span>
+                        </div>
+                        <div class="fin-row">
+                            <span class="fin-label">BIAYA OPERASIONAL:</span>
+                            <span class="fin-val" id="costValRotasiMecca">Rp 0</span>
+                        </div>
+                        <div class="fin-row net-profit-row">
+                            <span class="fin-label">KEUNTUNGAN BERSIH:</span>
+                            <div class="net-profit-flex">
+                                <span class="net-profit-val" id="profitValRotasiMecca">Rp 700.000</span>
+                                <button class="edit-profit-btn" onclick="openProfitModal('rotasimecca')">Edit profit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/dar/rotasimecca" class="action-btn">
+                    <span>Buka Invoice Rotasi Mecca</span>
+                </a>
+            </div>
             <!--/dar-only-->
         </div>
 
@@ -5571,7 +5624,8 @@ body[data-view="offer"] #packSection {
             prima: "UNPAID",
             "umrahme-dreammecca-desember": "UNPAID",
             fauzan: "UNPAID",
-            ifdoni: "UNPAID"
+            ifdoni: "UNPAID",
+            rotasimecca: "UNPAID"
         }/*/dar-only*/;
 
         function getStoredNumber(key, fallback) {
@@ -6041,7 +6095,8 @@ body[data-view="offer"] #packSection {
             { id: "prima", name: "Prima (Landing Page)", month: "2026-11", monthLabel: "November 2026", gross: 500000 },
             { id: "umrahme-dreammecca-desember", name: "Dreammecca - Umrahme (Batch Desember - 75 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 2625000 },
             { id: "fauzan", name: "Fauzan (VOA 2 Pax)", month: "2026-12", monthLabel: "Desember 2026", gross: 6789500 },
-            { id: "ifdoni", name: "Ifdoni Global Trade (Logo)", month: "2026-12", monthLabel: "Desember 2026", gross: 500000 }
+            { id: "ifdoni", name: "Ifdoni Global Trade (Logo)", month: "2026-12", monthLabel: "Desember 2026", gross: 500000 },
+            { id: "rotasimecca", name: "Rotasi Mecca (Branding + Website)", month: "2027-01", monthLabel: "Januari 2027", gross: 700000 }
         ]/*/dar-only*/;
 
         function formatIDR(num) {
@@ -12850,6 +12905,33 @@ Wassalamu'alaikum Wr. Wb.`;
             });
         }
 
+        function copyWaScriptRotasiMecca() {
+            const waScript = `Assalamu'alaikum, Bang Haikal 🙏
+
+Berikut invoice untuk branding dan website Rotasi Mecca:
+
+📋 Rincian:
+• Branding baru + website Rotasi Mecca: Rp 700.000
+• Termasuk domain rotasimecca.com aktif 1 tahun
+
+💰 Total: Rp 700.000 (Tujuh Ratus Ribu Rupiah)
+
+🔗 Link Invoice: https://invoicesus.vercel.app/dar/rotasimecca
+🔑 Kode PIN Akses: 0001
+
+💳 Bisa transfer ke salah satu (a.n. Daru Fahmaa Muliawan):
+• Mandiri: 1550010616962
+• Jago: 100598361895
+• GoPay: 081311506025
+
+Mohon kirim bukti transfer setelah membayar. Terima kasih! 🙏`;
+
+            navigator.clipboard.writeText(waScript).then(() => {
+                showToast("SCRIPT PESAN WA ROTASI MECCA BERHASIL DISALIN!");
+            }).catch(() => {
+                showToast("GAGAL MENYALIN SCRIPT");
+            });
+        }
         function copyWaScriptIfdoni() {
             const waScript = `Assalamu'alaikum 🙏
 
