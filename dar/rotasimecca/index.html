@@ -10,20 +10,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/brand/invoice.css?v=9">
     <style>
-        /* The Rotasi Mecca logo, shown on dark and maroon */
-        .karya { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 28px; }
-        .karya > div { display: grid; place-items: center; height: 168px; border-radius: 12px; overflow: hidden; background: #1c1a19; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .karya > .marun { background: #6a1b25; }
-        .karya img { display: block; width: 72%; height: auto; }
+        /* Client logo beside the bill-to name */
+        .klien-logo { display: block; width: 150px; height: auto; margin: 2px 0 10px; }
         .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
         .inv-items td { padding: 11px 0; }
         @media (max-width: 600px) {
-            .karya { gap: 8px; margin-bottom: 20px; }
-            .karya > div { height: 104px; }
-            .karya img { width: 80%; }
+            .klien-logo { width: 128px; }
         }
         /* Keeps the PDF on one A4 page */
-        @media print { .inv-meta { margin: 20px 0 18px; } .karya { margin-bottom: 16px; break-inside: avoid; } .karya > div { height: 120px; } .karya img { width: 66%; } .inv-items td { padding: 8px 0; } .inv-total { padding: 11px 0 10px; } .inv-pay, .inv-sign { margin-top: 16px; } .inv-sign .sig img { height: 62px; } .inv-notes { margin-top: 14px; padding-top: 10px; } }
+        @media print { .inv-meta { margin: 20px 0 18px; } .inv-items td { padding: 8px 0; } .inv-total { padding: 11px 0 10px; } .inv-pay, .inv-sign { margin-top: 16px; } .inv-sign .sig img { height: 62px; } .inv-notes { margin-top: 14px; padding-top: 10px; } }
     </style>
 </head>
 <body data-account="1550010616962">
@@ -60,6 +55,7 @@
         <section class="inv-meta">
             <div>
                 <span class="label">Ditagihkan kepada</span>
+                <img class="klien-logo" src="/dar/rotasimecca/logo-emas.webp" alt="Rotasi Mecca" width="480" height="160">
                 <strong>Haikal</strong>
                 <span>Rotasi Mecca</span>
             </div>
@@ -73,11 +69,6 @@
                 <span>rotasimecca.com</span>
             </div>
         </section>
-
-        <div class="karya">
-            <div><img src="/dar/rotasimecca/logo-emas.webp" alt="Logo Rotasi Mecca emas" width="480" height="160"></div>
-            <div class="marun"><img src="/dar/rotasimecca/logo-putih.webp" alt="Logo Rotasi Mecca putih" width="480" height="160"></div>
-        </div>
 
         <table class="inv-items">
             <thead>
