@@ -10,18 +10,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/brand/invoice.css?v=9">
     <style>
-        /* Client band: logo on a small dark chip beside who is billed */
+        /* Client band: the client logo in black beside who is billed */
         .klien { display: flex; align-items: center; gap: 16px; margin-top: 30px; padding: 18px 0; border-top: 1px solid var(--text); }
-        .klien-chip { flex: none; display: grid; place-items: center; width: 132px; height: 58px; border-radius: 12px; background: #1c1a19; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .klien-chip img { display: block; width: 104px; height: auto; }
+        .klien-logo { flex: none; display: block; width: 132px; height: auto; filter: brightness(0); padding-right: 16px; border-right: 1px solid var(--line); box-sizing: content-box; }
         .klien strong { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; }
         .klien span:not(.label) { display: block; color: var(--muted); font-size: 12px; }
-        .klien + .inv-meta { margin-top: 0; border-top-color: var(--line); }        .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+        .klien + .inv-meta { margin-top: 0; border-top-color: var(--line); }
+        .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
         .inv-items td { padding: 11px 0; }
         @media (max-width: 600px) {
             .klien { gap: 12px; margin-top: 24px; padding: 14px 0; }
-            .klien-chip { width: 108px; height: 48px; border-radius: 10px; }
-            .klien-chip img { width: 84px; }
+            .klien-logo { width: 104px; padding-right: 12px; }
             .klien strong { font-size: 15px; }
         }
         /* Keeps the PDF on one A4 page */
@@ -60,7 +59,7 @@
         </header>
 
         <section class="klien">
-            <span class="klien-chip"><img src="/dar/rotasimecca/logo-emas.webp" alt="Rotasi Mecca" width="480" height="160"></span>
+            <img class="klien-logo" src="/dar/rotasimecca/logo-emas.webp" alt="Rotasi Mecca" width="480" height="160">
             <div>
                 <span class="label">Ditagihkan kepada</span>
                 <strong>Haikal</strong>
