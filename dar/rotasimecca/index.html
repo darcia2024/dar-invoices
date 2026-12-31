@@ -10,15 +10,22 @@
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/brand/invoice.css?v=9">
     <style>
-        /* Client logo beside the bill-to name */
-        .klien-logo { display: block; width: 150px; height: auto; margin: 2px 0 10px; }
-        .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+        /* Client band: logo on a small dark chip beside who is billed */
+        .klien { display: flex; align-items: center; gap: 16px; margin-top: 30px; padding: 18px 0; border-top: 1px solid var(--text); }
+        .klien-chip { flex: none; display: grid; place-items: center; width: 132px; height: 58px; border-radius: 12px; background: #1c1a19; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .klien-chip img { display: block; width: 104px; height: auto; }
+        .klien strong { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; }
+        .klien span:not(.label) { display: block; color: var(--muted); font-size: 12px; }
+        .klien + .inv-meta { margin-top: 0; border-top-color: var(--line); }        .inv-items .desc a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
         .inv-items td { padding: 11px 0; }
         @media (max-width: 600px) {
-            .klien-logo { width: 128px; }
+            .klien { gap: 12px; margin-top: 24px; padding: 14px 0; }
+            .klien-chip { width: 108px; height: 48px; border-radius: 10px; }
+            .klien-chip img { width: 84px; }
+            .klien strong { font-size: 15px; }
         }
         /* Keeps the PDF on one A4 page */
-        @media print { .inv-meta { margin: 20px 0 18px; } .inv-items td { padding: 8px 0; } .inv-total { padding: 11px 0 10px; } .inv-pay, .inv-sign { margin-top: 16px; } .inv-sign .sig img { height: 62px; } .inv-notes { margin-top: 14px; padding-top: 10px; } }
+        @media print { .klien { margin-top: 20px; padding: 12px 0; } .inv-meta { margin: 0 0 18px; } .inv-items td { padding: 8px 0; } .inv-total { padding: 11px 0 10px; } .inv-pay, .inv-sign { margin-top: 16px; } .inv-sign .sig img { height: 62px; } .inv-notes { margin-top: 14px; padding-top: 10px; } }
     </style>
 </head>
 <body data-account="1550010616962">
@@ -52,13 +59,16 @@
             </div>
         </header>
 
-        <section class="inv-meta">
+        <section class="klien">
+            <span class="klien-chip"><img src="/dar/rotasimecca/logo-emas.webp" alt="Rotasi Mecca" width="480" height="160"></span>
             <div>
                 <span class="label">Ditagihkan kepada</span>
-                <img class="klien-logo" src="/dar/rotasimecca/logo-emas.webp" alt="Rotasi Mecca" width="480" height="160">
                 <strong>Haikal</strong>
                 <span>Rotasi Mecca</span>
             </div>
+        </section>
+
+        <section class="inv-meta">
             <div>
                 <span class="label">Tanggal invoice</span>
                 <strong>1 Januari 2027</strong>
@@ -66,7 +76,11 @@
             <div>
                 <span class="label">Proyek</span>
                 <strong>Revisi Website</strong>
-                <span>rotasimecca.com</span>
+                <span>dan domain .com</span>
+            </div>
+            <div>
+                <span class="label">Website</span>
+                <strong>rotasimecca.com</strong>
             </div>
         </section>
 
